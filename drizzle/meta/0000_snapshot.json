@@ -1,12 +1,12 @@
 {
-  "id": "0fb74d36-10ad-4554-b564-61ed6b6c1d74",
+  "id": "cf0418ff-ff35-487d-8295-88ad82af6680",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.customers": {
+    "garlic_books.customers": {
       "name": "customers",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -94,9 +94,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.expenses": {
+    "garlic_books.expenses": {
       "name": "expenses",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -174,9 +174,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.mandi_rates": {
+    "garlic_books.mandi_rates": {
       "name": "mandi_rates",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -225,9 +225,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.orders": {
+    "garlic_books.orders": {
       "name": "orders",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -391,6 +391,7 @@
           "name": "orders_customer_id_customers_id_fk",
           "tableFrom": "orders",
           "tableTo": "customers",
+          "schemaTo": "garlic_books",
           "columnsFrom": [
             "customer_id"
           ],
@@ -407,9 +408,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.payments": {
+    "garlic_books.payments": {
       "name": "payments",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -463,6 +464,7 @@
           "name": "payments_customer_id_customers_id_fk",
           "tableFrom": "payments",
           "tableTo": "customers",
+          "schemaTo": "garlic_books",
           "columnsFrom": [
             "customer_id"
           ],
@@ -479,9 +481,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.peel_batches": {
+    "garlic_books.peel_batches": {
       "name": "peel_batches",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -540,6 +542,7 @@
           "name": "peel_batches_worker_id_workers_id_fk",
           "tableFrom": "peel_batches",
           "tableTo": "workers",
+          "schemaTo": "garlic_books",
           "columnsFrom": [
             "worker_id"
           ],
@@ -556,9 +559,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.purchases": {
+    "garlic_books.purchases": {
       "name": "purchases",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -656,9 +659,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.settings": {
+    "garlic_books.settings": {
       "name": "settings",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -688,9 +691,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.stock_adjustments": {
+    "garlic_books.stock_adjustments": {
       "name": "stock_adjustments",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -739,9 +742,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.users": {
+    "garlic_books.users": {
       "name": "users",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -798,9 +801,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.workers": {
+    "garlic_books.workers": {
       "name": "workers",
-      "schema": "",
+      "schema": "garlic_books",
       "columns": {
         "id": {
           "name": "id",
@@ -832,7 +835,9 @@
     }
   },
   "enums": {},
-  "schemas": {},
+  "schemas": {
+    "garlic_books": "garlic_books"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

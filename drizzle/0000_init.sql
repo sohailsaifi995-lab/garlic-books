@@ -1,4 +1,6 @@
-CREATE TABLE "customers" (
+CREATE SCHEMA IF NOT EXISTS "garlic_books";
+--> statement-breakpoint
+CREATE TABLE "garlic_books"."customers" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
 	"phone" text NOT NULL,
@@ -10,7 +12,7 @@ CREATE TABLE "customers" (
 	CONSTRAINT "customers_phone_unique" UNIQUE("phone")
 );
 --> statement-breakpoint
-CREATE TABLE "expenses" (
+CREATE TABLE "garlic_books"."expenses" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"date" date NOT NULL,
 	"category" text NOT NULL,
@@ -21,7 +23,7 @@ CREATE TABLE "expenses" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "mandi_rates" (
+CREATE TABLE "garlic_books"."mandi_rates" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"date" date NOT NULL,
 	"mandi" text NOT NULL,
@@ -30,7 +32,7 @@ CREATE TABLE "mandi_rates" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "orders" (
+CREATE TABLE "garlic_books"."orders" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"bill_no" integer NOT NULL,
 	"customer_id" integer NOT NULL,
@@ -50,7 +52,7 @@ CREATE TABLE "orders" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "payments" (
+CREATE TABLE "garlic_books"."payments" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"customer_id" integer NOT NULL,
 	"date" date NOT NULL,
@@ -60,7 +62,7 @@ CREATE TABLE "payments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "peel_batches" (
+CREATE TABLE "garlic_books"."peel_batches" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"date" date NOT NULL,
 	"worker_id" integer,
@@ -71,7 +73,7 @@ CREATE TABLE "peel_batches" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "purchases" (
+CREATE TABLE "garlic_books"."purchases" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"date" date NOT NULL,
 	"mandi" text DEFAULT '' NOT NULL,
@@ -88,13 +90,13 @@ CREATE TABLE "purchases" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "settings" (
+CREATE TABLE "garlic_books"."settings" (
 	"id" integer PRIMARY KEY NOT NULL,
 	"data" jsonb NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "stock_adjustments" (
+CREATE TABLE "garlic_books"."stock_adjustments" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"date" date NOT NULL,
 	"kind" text NOT NULL,
@@ -103,7 +105,7 @@ CREATE TABLE "stock_adjustments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
+CREATE TABLE "garlic_books"."users" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
 	"login" text NOT NULL,
@@ -113,17 +115,17 @@ CREATE TABLE "users" (
 	CONSTRAINT "users_login_unique" UNIQUE("login")
 );
 --> statement-breakpoint
-CREATE TABLE "workers" (
+CREATE TABLE "garlic_books"."workers" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
 	"active" boolean DEFAULT true NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "orders" ADD CONSTRAINT "orders_customer_id_customers_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments" ADD CONSTRAINT "payments_customer_id_customers_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "peel_batches" ADD CONSTRAINT "peel_batches_worker_id_workers_id_fk" FOREIGN KEY ("worker_id") REFERENCES "public"."workers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "customers_name_idx" ON "customers" USING btree ("name");--> statement-breakpoint
-CREATE INDEX "expenses_date_idx" ON "expenses" USING btree ("date");--> statement-breakpoint
-CREATE INDEX "orders_date_idx" ON "orders" USING btree ("date");--> statement-breakpoint
-CREATE INDEX "orders_customer_idx" ON "orders" USING btree ("customer_id");--> statement-breakpoint
-CREATE INDEX "orders_delivery_idx" ON "orders" USING btree ("delivery_date");
+ALTER TABLE "garlic_books"."orders" ADD CONSTRAINT "orders_customer_id_customers_id_fk" FOREIGN KEY ("customer_id") REFERENCES "garlic_books"."customers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "garlic_books"."payments" ADD CONSTRAINT "payments_customer_id_customers_id_fk" FOREIGN KEY ("customer_id") REFERENCES "garlic_books"."customers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "garlic_books"."peel_batches" ADD CONSTRAINT "peel_batches_worker_id_workers_id_fk" FOREIGN KEY ("worker_id") REFERENCES "garlic_books"."workers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "customers_name_idx" ON "garlic_books"."customers" USING btree ("name");--> statement-breakpoint
+CREATE INDEX "expenses_date_idx" ON "garlic_books"."expenses" USING btree ("date");--> statement-breakpoint
+CREATE INDEX "orders_date_idx" ON "garlic_books"."orders" USING btree ("date");--> statement-breakpoint
+CREATE INDEX "orders_customer_idx" ON "garlic_books"."orders" USING btree ("customer_id");--> statement-breakpoint
+CREATE INDEX "orders_delivery_idx" ON "garlic_books"."orders" USING btree ("delivery_date");

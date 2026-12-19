@@ -7,6 +7,7 @@ import * as schema from "./schema";
 export type DB = PostgresJsDatabase<typeof schema>;
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
+const MIGRATE_OPTS = { migrationsFolder: MIGRATIONS, migrationsSchema: "garlic_books", migrationsTable: "__migrations" };
 
 declare global {
   var __gbDb: Promise<DB> | undefined;
@@ -19,7 +20,7 @@ async function connect(): Promise<DB> {
     const client = postgres(url, { max: 3, prepare: false, idle_timeout: 20 });
     const db = drizzlePg(client, { schema });
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    await migrate(db, { migrationsFolder: MIGRATIONS });
+    await migrate(db, MIGRATE_OPTS);
     return db;
   }
   if (process.env.VERCEL) {
@@ -35,7 +36,7 @@ async function connect(): Promise<DB> {
   (await import("node:fs")).mkdirSync(dir, { recursive: true });
   const client = new PGlite(dir);
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  await migrate(db, MIGRATE_OPTS);
   return db as unknown as DB;
 }
 

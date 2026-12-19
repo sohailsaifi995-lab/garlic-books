@@ -1,5 +1,5 @@
 import {
-  pgTable,
+  pgSchema,
   serial,
   text,
   integer,
@@ -11,14 +11,17 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 
+/** All Garlic Books tables live in their own schema, so they never clash with other apps in the same database. */
+export const gb = pgSchema("garlic_books");
+
 /** One row (id = 1) holding all app settings as JSON. */
-export const settings = pgTable("settings", {
+export const settings = gb.table("settings", {
   id: integer("id").primaryKey(),
   data: jsonb("data").notNull().$type<Record<string, unknown>>(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const users = pgTable("users", {
+export const users = gb.table("users", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   login: text("login").notNull().unique(), // phone number or email
@@ -27,7 +30,7 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const customers = pgTable(
+export const customers = gb.table(
   "customers",
   {
     id: serial("id").primaryKey(),
@@ -42,7 +45,7 @@ export const customers = pgTable(
   (t) => [index("customers_name_idx").on(t.name)],
 );
 
-export const orders = pgTable(
+export const orders = gb.table(
   "orders",
   {
     id: serial("id").primaryKey(),
@@ -72,7 +75,7 @@ export const orders = pgTable(
   ],
 );
 
-export const payments = pgTable("payments", {
+export const payments = gb.table("payments", {
   id: serial("id").primaryKey(),
   customerId: integer("customer_id")
     .notNull()
@@ -84,7 +87,7 @@ export const payments = pgTable("payments", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const purchases = pgTable("purchases", {
+export const purchases = gb.table("purchases", {
   id: serial("id").primaryKey(),
   date: date("date", { mode: "string" }).notNull(),
   mandi: text("mandi").notNull().default(""),
@@ -101,13 +104,13 @@ export const purchases = pgTable("purchases", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const workers = pgTable("workers", {
+export const workers = gb.table("workers", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   active: boolean("active").notNull().default(true),
 });
 
-export const peelBatches = pgTable("peel_batches", {
+export const peelBatches = gb.table("peel_batches", {
   id: serial("id").primaryKey(),
   date: date("date", { mode: "string" }).notNull(),
   workerId: integer("worker_id").references(() => workers.id),
@@ -118,7 +121,7 @@ export const peelBatches = pgTable("peel_batches", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const stockAdjustments = pgTable("stock_adjustments", {
+export const stockAdjustments = gb.table("stock_adjustments", {
   id: serial("id").primaryKey(),
   date: date("date", { mode: "string" }).notNull(),
   kind: text("kind").notNull(), // raw | peeled
@@ -127,7 +130,7 @@ export const stockAdjustments = pgTable("stock_adjustments", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const expenses = pgTable(
+export const expenses = gb.table(
   "expenses",
   {
     id: serial("id").primaryKey(),
@@ -142,7 +145,7 @@ export const expenses = pgTable(
   (t) => [index("expenses_date_idx").on(t.date)],
 );
 
-export const mandiRates = pgTable("mandi_rates", {
+export const mandiRates = gb.table("mandi_rates", {
   id: serial("id").primaryKey(),
   date: date("date", { mode: "string" }).notNull(),
   mandi: text("mandi").notNull(),
