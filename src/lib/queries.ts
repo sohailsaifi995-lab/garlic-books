@@ -1,0 +1,406 @@
+import "server-only";
+import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  customers,
+  expenses,
+  orders,
+  payments,
+  peelBatches,
+  purchases,
+  stockAdjustments,
+  type Customer,
+  type Order,
+} from "@/db/schema";
+import { orderTotals } from "./calc";
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  daysInMonth,
+  endOfMonth,
+  startOfMonth,
+  todayIST,
+} from "./dates";
+import { packingCost, type AppSettings } from "./settings";
+
+export type OrderWithCustomer = Order & { customer: Customer };
+
+export function orderProfit(o: Order) {
+  return orderTotals(o);
+}
+
+/** Cost per kg used for a new order: latest purchase's peeled cost + packing + labour. */
+export async function currentCosts(s: AppSettings) {
+  const db = await getDb();
+  const last = await db.select().from(purchases).orderBy(desc(purchases.date), desc(purchases.id)).limit(1);
+  const garlic = last[0]?.peeledCostPerKg ?? 0;
+  const packing = packingCost(s);
+  return {
+    garlic,
+    packing,
+    labour: s.labourPerKg,
+    total: garlic + packing + s.labourPerKg,
+    hasPurchase: last.length > 0,
+  };
+}
+
+export async function stockLevels() {
+  const db = await getDb();
+  const [p] = await db.select({ raw: sql<number>`coalesce(sum(${purchases.rawKg}),0)` }).from(purchases);
+  const [b] = await db
+    .select({
+      raw: sql<number>`coalesce(sum(${peelBatches.rawKg}),0)`,
+      peeled: sql<number>`coalesce(sum(${peelBatches.peeledKg}),0)`,
+    })
+    .from(peelBatches);
+  const [o] = await db.select({ kg: sql<number>`coalesce(sum(${orders.kg}),0)` }).from(orders);
+  const adj = await db
+    .select({ kind: stockAdjustments.kind, kg: sql<number>`coalesce(sum(${stockAdjustments.kg}),0)` })
+    .from(stockAdjustments)
+    .groupBy(stockAdjustments.kind);
+  const adjRaw = Number(adj.find((a) => a.kind === "raw")?.kg ?? 0);
+  const adjPeeled = Number(adj.find((a) => a.kind === "peeled")?.kg ?? 0);
+
+  const recent = await db.select().from(peelBatches).orderBy(desc(peelBatches.date), desc(peelBatches.id)).limit(5);
+  const rRaw = recent.reduce((a, x) => a + x.rawKg, 0);
+  const rPeeled = recent.reduce((a, x) => a + x.peeledKg, 0);
+  const realWastage = rRaw > 0 ? (1 - rPeeled / rRaw) * 100 : null;
+
+  return {
+    raw: Number(p.raw) - Number(b.raw) + adjRaw,
+    peeled: Number(b.peeled) - Number(o.kg) + adjPeeled,
+    realWastage,
+    batchesCounted: recent.length,
+  };
+}
+
+/** Copies "repeats every month" expenses into each month up to now (done lazily). */
+export async function ensureRecurringExpenses() {
+  const db = await getDb();
+  const today = todayIST();
+  const thisMonth = startOfMonth(today);
+  const templates = await db
+    .select()
+    .from(expenses)
+    .where(and(eq(expenses.recurring, true), isNull(expenses.recurringSourceId)));
+  for (const t of templates) {
+    let month = addMonths(t.date, 1);
+    let guard = 0;
+    while (month <= thisMonth && guard++ < 36) {
+      const end = endOfMonth(month);
+      const exists = await db
+        .select({ id: expenses.id })
+        .from(expenses)
+        .where(and(eq(expenses.recurringSourceId, t.id), gte(expenses.date, month), lte(expenses.date, end)))
+        .limit(1);
+      if (exists.length === 0) {
+        const day = Math.min(Number(t.date.slice(8, 10)), daysInMonth(month));
+        await db.insert(expenses).values({
+          date: month.slice(0, 8) + String(day).padStart(2, "0"),
+          category: t.category,
+          amount: t.amount,
+          note: t.note,
+          recurring: false,
+          recurringSourceId: t.id,
+        });
+      }
+      month = addMonths(month, 1);
+    }
+  }
+}
+
+export async function expensesBetween(from: string, to: string) {
+  const db = await getDb();
+  return db
+    .select()
+    .from(expenses)
+    .where(and(gte(expenses.date, from), lte(expenses.date, to)))
+    .orderBy(asc(expenses.date), asc(expenses.id));
+}
+
+export async function ordersBetween(from: string, to: string): Promise<OrderWithCustomer[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({ o: orders, c: customers })
+    .from(orders)
+    .innerJoin(customers, eq(orders.customerId, customers.id))
+    .where(and(gte(orders.date, from), lte(orders.date, to)))
+    .orderBy(desc(orders.date), desc(orders.id));
+  return rows.map((r) => ({ ...r.o, customer: r.c }));
+}
+
+export type PnL = {
+  from: string;
+  to: string;
+  orders: number;
+  kg: number;
+  sales: number;
+  garlic: number;
+  packing: number;
+  labour: number;
+  delivery: number;
+  fixed: number;
+  fixedLabel: string;
+  profit: number;
+  grossProfit: number; // before rent & bills
+  lossOrders: OrderWithCustomer[];
+  list: OrderWithCustomer[];
+};
+
+/**
+ * Profit for a date range. For a full month, rent & bills are the real expenses of that month.
+ * For shorter ranges, they are the month's expenses shared out by days.
+ */
+export async function profitBetween(from: string, to: string): Promise<PnL> {
+  const list = await ordersBetween(from, to);
+  let kg = 0,
+    sales = 0,
+    garlic = 0,
+    packing = 0,
+    labour = 0,
+    delivery = 0;
+  const lossOrders: OrderWithCustomer[] = [];
+  for (const o of list) {
+    const t = orderTotals(o);
+    kg += o.kg;
+    sales += t.sale;
+    garlic += t.garlic;
+    packing += t.packing;
+    labour += t.labour;
+    delivery += o.deliveryCost;
+    if (t.profit < 0) lossOrders.push(o);
+  }
+  const fullMonth = from === startOfMonth(from) && to === endOfMonth(from);
+  let fixed = 0;
+  let fixedLabel = "Rent & bills";
+  if (fullMonth) {
+    fixed = (await expensesBetween(from, to)).reduce((a, e) => a + e.amount, 0);
+  } else {
+    // share of each month's expenses for the days in range
+    let d = from;
+    const monthCache = new Map<string, number>();
+    while (d <= to) {
+      const m = startOfMonth(d);
+      if (!monthCache.has(m)) {
+        const total = (await expensesBetween(m, endOfMonth(m))).reduce((a, e) => a + e.amount, 0);
+        monthCache.set(m, total);
+      }
+      fixed += (monthCache.get(m) ?? 0) / daysInMonth(m);
+      d = addDays(d, 1);
+    }
+    fixedLabel = "Rent & bills (share for these days)";
+  }
+  const grossProfit = sales - garlic - packing - labour - delivery;
+  return {
+    from,
+    to,
+    orders: list.length,
+    kg,
+    sales,
+    garlic,
+    packing,
+    labour,
+    delivery,
+    fixed,
+    fixedLabel,
+    grossProfit,
+    profit: grossProfit - fixed,
+    lossOrders,
+    list,
+  };
+}
+
+/** kg you must sell in a month to cover rent & bills. */
+export function noLossKg(p: PnL, fallbackPrice: number, fallbackVarCost: number): number | null {
+  const price = p.kg > 0 ? p.sales / p.kg : fallbackPrice;
+  const variable = p.kg > 0 ? (p.garlic + p.packing + p.labour + p.delivery) / p.kg : fallbackVarCost;
+  const margin = price - variable;
+  if (margin <= 0) return null;
+  return p.fixed / margin;
+}
+
+/** Sales and profit per week-of-month (1–7, 8–14, ...). */
+export function weeklySeries(p: PnL, today?: string) {
+  const weeks = [0, 1, 2, 3, 4].map((i) => ({ label: `Week ${i + 1}`, sales: 0, profit: 0 }));
+  for (const o of p.list) {
+    const i = Math.min(4, Math.floor((Number(o.date.slice(8, 10)) - 1) / 7));
+    const t = orderTotals(o);
+    weeks[i].sales += t.sale;
+    weeks[i].profit += t.profit;
+  }
+  const dim = daysInMonth(p.from);
+  let weekCount = Math.ceil(dim / 7);
+  // For the running month, don't show weeks that haven't started yet.
+  if (today && today >= p.from && today <= p.to) weekCount = Math.floor((Number(today.slice(8, 10)) - 1) / 7) + 1;
+  const fixedPerWeek = (p.fixed / dim) * 7;
+  return weeks.slice(0, weekCount).map((w) => ({
+    ...w,
+    sales: Math.round(w.sales),
+    profit: Math.round(w.profit - fixedPerWeek),
+  }));
+}
+
+export type Freq = "weekly" | "2weeks" | "monthly" | "quiet" | "new";
+
+export type CustomerStat = Customer & {
+  orderCount: number;
+  kg: number;
+  sales: number;
+  profit: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  avgGap: number | null;
+  freq: Freq;
+  nextDue: string | null;
+  lateDays: number;
+  daysSinceLast: number | null;
+  usualKg: number | null;
+  usualRate: number | null;
+  owes: number;
+};
+
+export const FREQ_LABEL: Record<Freq, string> = {
+  weekly: "Weekly",
+  "2weeks": "Every 2 weeks",
+  monthly: "Monthly",
+  quiet: "Gone quiet (30+ days)",
+  new: "New (1 order)",
+};
+
+function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** Owed per customer: orders not paid at the time, minus later payments. */
+export async function amountsOwed(): Promise<Map<number, number>> {
+  const db = await getDb();
+  const due = await db
+    .select({
+      customerId: orders.customerId,
+      due: sql<number>`coalesce(sum(${orders.kg} * ${orders.rate} + ${orders.deliveryCharge} - ${orders.amountPaid}),0)`,
+    })
+    .from(orders)
+    .groupBy(orders.customerId);
+  const paid = await db
+    .select({ customerId: payments.customerId, paid: sql<number>`coalesce(sum(${payments.amount}),0)` })
+    .from(payments)
+    .groupBy(payments.customerId);
+  const map = new Map<number, number>();
+  for (const d of due) map.set(d.customerId, Number(d.due));
+  for (const p of paid) map.set(p.customerId, (map.get(p.customerId) ?? 0) - Number(p.paid));
+  for (const [k, v] of map) if (Math.abs(v) < 0.5) map.set(k, 0);
+  return map;
+}
+
+export async function customerStats(): Promise<CustomerStat[]> {
+  const db = await getDb();
+  const today = todayIST();
+  const all = await db.select().from(customers).orderBy(asc(customers.name));
+  const allOrders = await db.select().from(orders).orderBy(asc(orders.date), asc(orders.id));
+  const owed = await amountsOwed();
+  const byCustomer = new Map<number, Order[]>();
+  for (const o of allOrders) {
+    const arr = byCustomer.get(o.customerId) ?? [];
+    arr.push(o);
+    byCustomer.set(o.customerId, arr);
+  }
+  return all.map((c) => {
+    const os = byCustomer.get(c.id) ?? [];
+    let kgSum = 0,
+      sales = 0,
+      profit = 0;
+    for (const o of os) {
+      const t = orderTotals(o);
+      kgSum += o.kg;
+      sales += t.sale;
+      profit += t.profit;
+    }
+    const dates = [...new Set(os.map((o) => o.date))].sort();
+    const firstDate = dates[0] ?? null;
+    const lastDate = dates[dates.length - 1] ?? null;
+    const gaps: number[] = [];
+    for (let i = 1; i < dates.length; i++) gaps.push(daysBetween(dates[i - 1], dates[i]));
+    const avgGap = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null;
+    const daysSinceLast = lastDate ? daysBetween(lastDate, today) : null;
+    let freq: Freq = "new";
+    if (daysSinceLast !== null && daysSinceLast > 30) freq = "quiet";
+    else if (avgGap !== null) freq = avgGap <= 8 ? "weekly" : avgGap <= 16 ? "2weeks" : "monthly";
+    const nextDue = lastDate && avgGap ? addDays(lastDate, avgGap) : null;
+    const lateDays = nextDue && nextDue < today ? daysBetween(nextDue, today) : 0;
+    const last5 = os.slice(-5);
+    return {
+      ...c,
+      orderCount: os.length,
+      kg: kgSum,
+      sales,
+      profit,
+      firstDate,
+      lastDate,
+      avgGap,
+      freq,
+      nextDue,
+      lateDays,
+      daysSinceLast,
+      usualKg: median(last5.map((o) => o.kg)),
+      usualRate: last5.length ? last5[last5.length - 1].rate : null,
+      owes: owed.get(c.id) ?? 0,
+    };
+  });
+}
+
+/** Customers who owe money, with the date of the oldest unpaid order (payments cover oldest first). */
+export async function duesList() {
+  const db = await getDb();
+  const today = todayIST();
+  const owed = await amountsOwed();
+  const ids = [...owed.entries()].filter(([, v]) => v > 0).map(([k]) => k);
+  if (!ids.length) return [];
+  const result = [];
+  for (const id of ids) {
+    const [c] = await db.select().from(customers).where(eq(customers.id, id));
+    const os = await db.select().from(orders).where(eq(orders.customerId, id)).orderBy(asc(orders.date), asc(orders.id));
+    const [paidRow] = await db
+      .select({ paid: sql<number>`coalesce(sum(${payments.amount}),0)` })
+      .from(payments)
+      .where(eq(payments.customerId, id));
+    let pool = Number(paidRow.paid);
+    const open: { order: Order; left: number }[] = [];
+    for (const o of os) {
+      let left = o.kg * o.rate + o.deliveryCharge - o.amountPaid;
+      if (left <= 0) continue;
+      const use = Math.min(pool, left);
+      pool -= use;
+      left -= use;
+      if (left > 0.5) open.push({ order: o, left });
+    }
+    const oldest = open[0]?.order.date ?? today;
+    result.push({
+      customer: c,
+      owes: owed.get(id) ?? 0,
+      open,
+      oldestDate: oldest,
+      waitingDays: daysBetween(oldest, today),
+    });
+  }
+  return result.sort((a, b) => b.waitingDays - a.waitingDays);
+}
+
+export async function supplierDues() {
+  const db = await getDb();
+  const rows = await db.select().from(purchases).orderBy(asc(purchases.date));
+  return rows.filter((p) => p.total - p.amountPaid > 0.5);
+}
+
+export async function nextBillNo(): Promise<number> {
+  const db = await getDb();
+  const [r] = await db.select({ m: sql<number>`coalesce(max(${orders.billNo}),0)` }).from(orders);
+  return Number(r.m) + 1;
+}
+
+export async function startMonthOf(d: string) {
+  return startOfMonth(d);
+}

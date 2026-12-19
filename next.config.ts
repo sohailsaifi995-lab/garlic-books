@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every screen shows live business data, so pages are always rendered fresh.
   turbopack: {
     rules: {
       "*.css": {
@@ -12,6 +10,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The database migration files are read at runtime on first start.
+  outputFileTracingIncludes: {
+    "/**/*": ["./drizzle/**/*"],
+  },
+  serverExternalPackages: ["@electric-sql/pglite", "exceljs"],
 };
 
 export default nextConfig;
