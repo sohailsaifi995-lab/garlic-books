@@ -45,7 +45,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <Section title="Costs per kg">
           <ActionForm action={saveSettingsForm} resetOnSuccess={false} className="flex flex-col">
             <Row name="packetSizeKg" label="Packet size" hint="kg of peeled garlic per packet" value={s.packetSizeKg} />
@@ -94,11 +94,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <SaveBtn />
           </ActionForm>
           <div className="mt-3 flex min-h-[54px] items-center justify-between border-t border-line-soft">
-            <div>Show graphs<small className="block text-[13px] text-muted">Turn off to hide all graphs</small></div>
+            <div>Show graphs<small className="block text-[14px] text-muted">Turn off to hide all graphs</small></div>
             <QuickAction
               action={setShowGraphs}
               hidden={{ value: s.showGraphs ? "0" : "1" }}
-              className={`relative h-[30px] w-[52px] rounded-full ${s.showGraphs ? "bg-brand" : "bg-[#b9b3a3]"}`}
+              className={`relative h-[30px] w-[52px] rounded-full ${s.showGraphs ? "bg-brand" : "bg-line-strong"}`}
             >
               <span className="sr-only">{s.showGraphs ? "Graphs are on. Turn off" : "Graphs are off. Turn on"}</span>
               <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white transition-all ${s.showGraphs ? "left-[25px]" : "left-[3px]"}`} />
@@ -176,10 +176,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <label htmlFor="g-email" className="mb-1 block text-[14px] font-medium text-ink-2">Your Gmail address</label>
                 <input id="g-email" name="email" type="email" className="inp" placeholder="you@gmail.com" required />
               </div>
-              <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
+              <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-accent font-bold text-side hover:bg-accent-dark">
                 <Icon name="drive" size={20} /> Connect Google Drive
               </button>
-              <p className="text-[13px] text-muted">Google will ask you to allow access. The app can only see the files it creates, nothing else in your Drive.</p>
+              <p className="text-[14px] text-muted">Google will ask you to allow access. The app can only see the files it creates, nothing else in your Drive.</p>
               <a href="/api/backup/download" className="text-sm font-semibold text-brand hover:underline">Or download an Excel backup now</a>
             </form>
           )}
@@ -190,7 +190,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div key={u.id} className="flex min-h-[54px] items-center justify-between gap-3 border-t border-line-soft first:border-t-0">
               <div>
                 <b>{u.name}</b>{u.id === me.id && " (you)"}
-                <small className="block text-[13px] text-muted">{u.role === "owner" ? "Owner · sees everything" : "Staff · orders, deliveries, stock, labour. No profit."} · {u.login}</small>
+                <small className="block text-[14px] text-muted">{u.role === "owner" ? "Owner · sees everything" : "Staff · orders, deliveries, stock, labour. No profit."} · {u.login}</small>
               </div>
               {u.id !== me.id && (
                 <QuickAction action={removeUser} hidden={{ id: u.id }} confirm={`Remove ${u.name}? They won't be able to log in.`} className="text-sm text-muted underline">Remove</QuickAction>
@@ -238,7 +238,7 @@ function Row({ name, label, hint, value, text, wide }: { name: string; label: st
     <div className="flex min-h-[54px] items-center justify-between gap-3 border-t border-line-soft py-1.5 first:border-t-0">
       <label htmlFor={"s-" + name} className="text-[15px]">
         {label}
-        {hint && <small className="block text-[13px] text-muted">{hint}</small>}
+        {hint && <small className="block text-[14px] text-muted">{hint}</small>}
       </label>
       <input
         id={"s-" + name}

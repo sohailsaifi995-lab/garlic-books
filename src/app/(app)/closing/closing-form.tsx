@@ -19,12 +19,12 @@ export function ClosingForm({ period, packing, usualPrice }: { period: OpenPerio
     <div>
       <label htmlFor={name} className="mb-1.5 block text-[15px] font-semibold">{label}</label>
       <input id={name} name={name} type="number" step="0.01" min="0" inputMode="decimal" className="inp !h-14 !text-2xl" value={value} onChange={(e) => set(e.target.value)} required />
-      <div className="mt-1 text-[13px] text-muted">The app expects {kg(app)}</div>
+      <div className="mt-1 text-[14px] text-muted">The app expects {kg(app)}</div>
     </div>
   );
 
   return (
-    <ActionForm action={closeWeek} className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-5" onSuccess={() => { setRaw(""); setPeeled(""); setLabour(null); }}>
+    <ActionForm action={closeWeek} className="grid items-start gap-4 lg:gap-5 lg:grid-cols-5" onSuccess={() => { setRaw(""); setPeeled(""); setLabour(null); }}>
       <input type="hidden" name="to" value={period.to} />
       <div className="card flex flex-col gap-4 lg:col-span-2">
         <div>
@@ -36,7 +36,7 @@ export function ClosingForm({ period, packing, usualPrice }: { period: OpenPerio
         <div>
           <label htmlFor="labourPaid" className="mb-1.5 block text-[15px] font-semibold">Labour for these days (₹)</label>
           <input id="labourPaid" name="labourPaid" type="number" step="0.01" min="0" inputMode="decimal" className="inp !h-14 !text-2xl" value={labour} onChange={(e) => setLabour(e.target.value)} />
-          <div className="mt-1 text-[13px] text-muted">From your peeling entries: {inr(period.labourPaid)}. Change it if you paid a different amount. If you pay monthly, leave it as it is.</div>
+          <div className="mt-1 text-[14px] text-muted">From your peeling entries: {inr(period.labourPaid)}. Change it if you paid a different amount. If you pay monthly, leave it as it is.</div>
         </div>
         <SubmitButton>Close and lock these days</SubmitButton>
       </div>
@@ -57,12 +57,12 @@ export function ClosingForm({ period, packing, usualPrice }: { period: OpenPerio
               <div className="rounded-xl bg-ground p-3">
                 <div className="text-[14px] text-muted">Peeling ratio</div>
                 <div className="text-2xl font-bold">{r.ratioPct.toFixed(0)}%</div>
-                <div className="text-[13px] text-muted">The rest came back, or was skin</div>
+                <div className="text-[14px] text-muted">The rest came back, or was skin</div>
               </div>
               <div className="rounded-xl bg-ground p-3">
                 <div className="text-[14px] text-muted">Real loss</div>
                 <div className="text-2xl font-bold">{r.lossPct.toFixed(1)}%</div>
-                <div className="text-[13px] text-muted">{kg(r.lossKg)} skin and waste</div>
+                <div className="text-[14px] text-muted">{kg(r.lossKg)} skin and waste</div>
               </div>
             </div>
             <Line label="Garlic per kg" value={inr(r.garlicPerKg, 2)} />

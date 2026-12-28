@@ -47,7 +47,7 @@ export default async function StockPage() {
       </div>
 
       {owner && costs.hasPurchase && costs.lots[0]?.kg > 0.01 && (
-        <div className="mb-9">
+        <div className="mb-5">
           <Section title="Garlic you have, in the order it will be used" note="Raw garlic is shown as the peeled kg it should give. Orders already written keep the cost they had.">
             <div className="overflow-x-auto">
               <table className="tbl min-w-[460px]">
@@ -78,7 +78,7 @@ export default async function StockPage() {
         extraPerKg={costs.packing + costs.labour}
       />
 
-      <div className="mt-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+      <div className="mt-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-5">
         <div className="card lg:col-span-3">
           <h2 className="mb-2 text-[19px] font-bold leading-snug">Purchases</h2>
           {buys.length === 0 ? (
@@ -110,7 +110,7 @@ export default async function StockPage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-9 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:gap-5 lg:col-span-2">
           <div className="card" id="peel">
             <h2 className="text-[19px] font-bold leading-snug">Peeling</h2>
             <p className="mb-3 mt-1 text-sm text-muted">Write what you gave, what came out peeled, and what came back unpeeled.</p>
@@ -123,7 +123,7 @@ export default async function StockPage() {
                     <span>{shortDate(b.date)} · {worker ?? "—"}</span>
                     <span className="flex items-center gap-3">
                       {b.rawKg} → {b.peeledKg} kg <span className="text-muted">({b.returnedKg} back)</span> <b>{Math.round((b.peeledKg / b.rawKg) * 100)}%</b>
-                      {owner && <QuickAction action={deleteBatch} hidden={{ id: b.id }} confirm="Delete this batch?" className="text-[12px] text-muted underline">Delete</QuickAction>}
+                      {owner && <QuickAction action={deleteBatch} hidden={{ id: b.id }} confirm="Delete this batch?" className="text-[14px] text-muted underline">Delete</QuickAction>}
                     </span>
                   </div>
                 ))}

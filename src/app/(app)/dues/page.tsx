@@ -44,6 +44,9 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
     } Thank you, ${s.businessName}`;
   };
 
+  const forOrders = (d: (typeof dues)[number]) =>
+    d.open.length === 0 ? "" : d.open.length === 1 ? `${shortDate(d.open[0].order.date)}, ${d.open[0].order.kg} kg` : `${d.open.length} orders since ${shortDate(d.open[0].order.date)}`;
+
   return (
     <div>
       <PageHeader title="Money to collect" sub='Orders on "Pay later" or "Part paid" land here by themselves.' />
@@ -54,14 +57,34 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
         <Stat label="You owe (mandi / suppliers)" value={inr(youOwe)} sub={`${suppliers.length} purchase${suppliers.length === 1 ? "" : "s"} not fully paid`} />
       </div>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-9 lg:col-span-2">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-5 lg:col-span-2">
           <div className="card">
             <h2 className="mb-2 text-[19px] font-bold leading-snug">Who owes you</h2>
             {dues.length === 0 ? (
               <div className="pb-4"><Empty>Nobody owes you money right now.</Empty></div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Phone */}
+              <ul className="sm:hidden">
+                {dues.map((d) => (
+                  <li key={d.customer.id} className="border-b border-line-soft py-3.5">
+                    <div className="flex justify-between gap-3">
+                      <Link href={`/customers/${d.customer.id}`} className="font-bold">{d.customer.name}</Link>
+                      <b className={d.waitingDays > 30 ? "text-loss" : ""}>{inr(d.owes)}</b>
+                    </div>
+                    <div className="flex justify-between gap-3 text-[15px] text-muted">
+                      <span>{forOrders(d)}</span>
+                      <span className={`whitespace-nowrap ${d.waitingDays > 30 ? "font-semibold text-loss" : d.waitingDays >= s.reminderDays ? "font-semibold text-warn" : ""}`}>{d.waitingDays} days</span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      <a href={waLink(d.customer.phone, reminder(d))} target="_blank" rel="noopener noreferrer" className={btnWhatsApp}>Remind on WhatsApp</a>
+                      <Link href={`/dues?c=${d.customer.id}#pay`} scroll className={btnSmall}>Got payment</Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="tbl min-w-[600px]">
                   <thead>
                     <tr><th>Customer</th><th>For orders</th><th className="r">Owes</th><th>Waiting</th><th>Remind / record</th></tr>
@@ -73,11 +96,11 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
                           <Link href={`/customers/${d.customer.id}`} className="font-bold hover:underline">{d.customer.name}</Link>
                           <div className="text-[14px] text-muted">{prettyPhone(d.customer.phone)} · {d.customer.type}</div>
                         </td>
-                        <td className="text-[14px]">{d.open.map((o) => `${shortDate(o.order.date)} · ${o.order.kg} kg`).join(", ")}</td>
+                        <td className="text-[14px]">{forOrders(d)}</td>
                         <td className={`r font-bold ${d.waitingDays > 30 ? "text-loss" : ""}`}>{inr(d.owes)}</td>
-                        <td className={d.waitingDays > 30 ? "font-semibold text-loss" : d.waitingDays >= s.reminderDays ? "font-semibold text-warn" : ""}>{d.waitingDays} days</td>
+                        <td className={d.waitingDays > 30 ? "font-semibold text-loss" : d.waitingDays >= s.reminderDays ? "font-semibold text-warn" : ""}><span className="whitespace-nowrap">{d.waitingDays} days</span></td>
                         <td>
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex gap-1.5">
                             <a href={waLink(d.customer.phone, reminder(d))} target="_blank" rel="noopener noreferrer" className={btnWhatsApp}>WhatsApp</a>
                             <Link href={`/dues?c=${d.customer.id}#pay`} scroll className={btnSmall}>Got payment</Link>
                           </div>
@@ -90,6 +113,7 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
                   </tfoot>
                 </table>
               </div>
+              </>
             )}
             <p className="py-3 text-[14px] text-muted">
               Customers who owe over {inr(s.creditLimit)} get a warning when you take their next order. Change this in Settings.
@@ -119,7 +143,7 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
           </div>
         </div>
 
-        <div className="flex flex-col gap-9">
+        <div className="flex flex-col gap-4 lg:gap-5">
           <div className="card" id="pay">
             <h2 className="mb-3 text-[19px] font-bold leading-snug">Record a payment</h2>
             <ActionForm action={recordPayment} className="flex flex-col gap-3" key={selected}>
@@ -137,7 +161,7 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
                   </optgroup>
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-[2fr_3fr] gap-2.5">
                 <div>
                   <label htmlFor="amount" className="mb-1 block text-[14px] font-medium text-ink-2">Amount got (₹)</label>
                   <input id="amount" name="amount" type="number" step="1" min="1" inputMode="decimal" className="inp" defaultValue={dues.find((d) => d.customer.id === selected)?.owes.toFixed(0) ?? ""} required />
@@ -162,10 +186,10 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
               <h2 className="mb-2 text-[15px] font-bold">Last payments</h2>
               {recent.map(({ p, name }) => (
                 <div key={p.id} className="flex items-center justify-between gap-2 border-t border-line-soft py-2 text-sm first:border-t-0">
-                  <div><b>{name}</b><div className="text-[12px] text-muted">{shortDate(p.date)} · {p.method}</div></div>
+                  <div><b>{name}</b><div className="text-[14px] text-muted">{shortDate(p.date)} · {p.method}</div></div>
                   <div className="flex items-center gap-3">
                     <b className="text-gain">{inr(p.amount)}</b>
-                    <QuickAction action={deletePayment} hidden={{ id: p.id }} confirm="Delete this payment?" className="text-[12px] text-muted underline">Undo</QuickAction>
+                    <QuickAction action={deletePayment} hidden={{ id: p.id }} confirm="Delete this payment?" className="text-[14px] text-muted underline">Undo</QuickAction>
                   </div>
                 </div>
               ))}

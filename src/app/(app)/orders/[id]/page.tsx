@@ -84,7 +84,7 @@ export default async function BillPage({
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-5">
-        <div className="print-sheet slip flex max-w-[680px] flex-col gap-5 !p-6 sm:!p-9 lg:col-span-3">
+        <div className="print-sheet card flex max-w-[680px] flex-col gap-5 !p-6 sm:!p-9 lg:col-span-3">
           <div className="flex justify-between gap-4">
             <div>
               <div className="text-2xl font-bold text-brand">{s.businessName}</div>
@@ -139,7 +139,7 @@ export default async function BillPage({
                 {owner ? <>Add your UPI ID in <Link href="/settings" className="underline">Settings</Link> to print a payment QR here.</> : null}
               </div>
             )}
-            <div className="w-full sm:w-[240px]">
+            <div className="ml-auto w-full sm:w-[240px]">
               <div className="flex justify-between py-1"><span>Total</span><b className="text-[22px]">{inr(t.sale)}</b></div>
               <div className="flex justify-between py-1"><span>Paid</span><span>{inr(o.amountPaid)}</span></div>
               <div className={`flex justify-between py-1 font-bold ${balance > 0 ? "text-warn" : "text-gain"}`}>
@@ -154,11 +154,11 @@ export default async function BillPage({
         <div className="no-print flex flex-col gap-4 lg:col-span-2">
           <div className="card flex flex-col gap-2.5">
             <h2 className="text-[19px] font-bold leading-snug">Send this bill</h2>
-            <a href={waLink(c.phone, message)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center justify-center rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
+            <a href={waLink(c.phone, message)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center justify-center rounded-xl bg-accent font-bold text-side hover:bg-accent-dark">
               Send on WhatsApp
             </a>
             <PrintButton className={btnOutline + " h-12 w-full"}>Download PDF / Print</PrintButton>
-            <p className="text-[13px] text-muted">For PDF: in the print window choose &quot;Save as PDF&quot;.</p>
+            <p className="text-[14px] text-muted">For PDF: in the print window choose &quot;Save as PDF&quot;.</p>
           </div>
           <div className="card">
             <h2 className="mb-2 text-[15px] font-bold">Message that goes with it</h2>
@@ -172,7 +172,7 @@ export default async function BillPage({
                   key={v}
                   action={setDeliveryStatus}
                   hidden={{ id: o.id, status: v }}
-                  className={o.deliveryStatus === v ? "!border-ink !bg-ink !text-white" : ""}
+                  className={o.deliveryStatus === v ? "!border-brand !bg-brand !text-white" : ""}
                 >
                   {l}
                 </QuickAction>
@@ -189,7 +189,7 @@ export default async function BillPage({
                 <span>Profit on this order</span>
                 <span className={t.profit < 0 ? "text-loss" : ""}>{inr(t.profit)}</span>
               </div>
-              {o.costStatus === "final" && <p className="mt-2 text-[13px] text-muted">This week is closed, so the order is locked.</p>}
+              {o.costStatus === "final" && <p className="mt-2 text-[14px] text-muted">This week is closed, so the order is locked.</p>}
               {owesNow > 0 && <p className="mt-2 text-warn">{c.name} owes you {inr(owesNow)} in total. <Link href="/dues" className="underline">Money to collect</Link></p>}
               {usual && o.costStatus !== "final" && (
                 <EditCosts

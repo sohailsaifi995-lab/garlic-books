@@ -45,7 +45,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         <Stat label={now.grown < 0 ? "Business is down by" : "Business has grown by"} value={inr(Math.abs(now.grown))} tone={now.grown < 0 ? "red" : "plain"} sub="Compared with what you put in" />
       </div>
 
-      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+      <div className="mb-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-5">
         <Section
           title={monthLabel(month)}
           className="lg:col-span-3"
@@ -73,14 +73,14 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
           </p>
         </Section>
 
-        <div className="flex flex-col gap-9 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:gap-5 lg:col-span-2">
           <Section title="Add investment or take money out" id="add"><CashForm today={today} /></Section>
           <Section title="Your entries">
             {entries.length === 0 ? (
               <Empty>Nothing written yet.</Empty>
             ) : (
               entries.map((e) => (
-                <div key={e.id} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2.5">
+                <div key={e.id} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-3 last:border-0">
                   <span>
                     {e.note || (e.kind === "in" ? "Money put in" : "Money taken out")}
                     <span className="block text-[14px] text-muted">{fullDate(e.date)}</span>

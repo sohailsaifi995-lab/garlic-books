@@ -21,7 +21,7 @@ export function SubmitButton({
       disabled={pending}
       className={
         className ||
-        "inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand px-5 text-[15px] font-bold text-white hover:bg-brand-dark disabled:opacity-60"
+        "inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-5 text-[15px] font-bold text-side hover:bg-accent-dark disabled:opacity-60"
       }
     >
       {pending ? pendingText : children}

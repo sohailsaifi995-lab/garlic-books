@@ -3,7 +3,7 @@ import { and, asc, eq, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customers, orders } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
-import { moneyNow } from "@/lib/cash";
+import { cashBetween, moneyNow } from "@/lib/cash";
 import { addDays, endOfMonth, longDay, shortDate, startOfMonth, startOfWeek, todayIST } from "@/lib/dates";
 import { inr, kg } from "@/lib/format";
 import { orderTotals } from "@/lib/calc";
@@ -11,9 +11,17 @@ import { openFrom } from "@/lib/closing";
 import { currentCosts, customerStats, duesList, ensureRecurringExpenses, ordersBetween, profitBetween, stockLevels, weeklySeries } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
 import { HideableChart, MoneyBars } from "@/components/charts";
-import { ChipLink, Empty, PageHeader, Section, Stat, Sum } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { ChipLink, Empty, PageHeader, Section, Sum } from "@/components/ui";
 
 const link = "font-semibold text-brand underline-offset-2 hover:underline";
+
+const ACTIONS = [
+  { label: "Got payment", href: "/dues#pay", icon: "dues" },
+  { label: "Write peeling", href: "/stock#peel", icon: "bulb" },
+  { label: "Add purchase", href: "/stock#buy", icon: "stock" },
+  { label: "Add expense", href: "/expenses#add", icon: "expenses" },
+];
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   await requireOwner();
@@ -29,6 +37,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const stock = await stockLevels();
   const costs = await currentCosts(s);
   const money = await moneyNow(s);
+  const flow = await cashBetween(startOfMonth(today), today);
   const dues = await duesList();
   const stats = await customerStats();
   const latest = (await ordersBetween(addDays(today, -365), addDays(today, 30))).slice(0, 6);
@@ -68,24 +77,78 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div>
       <PageHeader title={longDay(today)} />
 
-      <div className="figures">
-        <Link href="/cash" className="hover:bg-ground"><Stat label="Cash remaining" value={inr(money.cash)} tone={money.cash < 0 ? "red" : "plain"} sub="After garlic, wages and expenses" /></Link>
-        <Link href="/dues" className="hover:bg-ground"><Stat label="Customers owe you" value={inr(money.owedToYou)} sub={dues.length ? `${dues.length} customer${dues.length > 1 ? "s" : ""}` : "Everyone has paid"} /></Link>
-        <Link href="/stock" className="hover:bg-ground"><Stat label="Peeled, ready to sell" value={kg(peeled)} tone={short > 0 ? "red" : "plain"} sub={`and ${kg(raw)} raw`} /></Link>
-        <Link href="/stock" className="hover:bg-ground"><Stat label="Garlic lasts" value={daysLeft === null ? "—" : `${daysLeft} day${daysLeft === 1 ? "" : "s"}`} tone={daysLeft !== null && daysLeft < 2 ? "red" : "plain"} sub={`Selling ${s.dailyKg} kg a day`} /></Link>
+      <nav aria-label="Quick actions" className="mb-5 grid grid-cols-4 gap-2 sm:gap-3">
+        {ACTIONS.map((a) => (
+          <Link key={a.href} href={a.href} className="press flex flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-3 text-center text-[14px] font-semibold leading-tight sm:h-14 sm:flex-row sm:gap-2.5 sm:py-0 sm:text-[16px] border border-line bg-white hover:border-brand hover:bg-brand-soft">
+            <Icon name={a.icon} size={22} className="text-brand" />{a.label}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mb-5 grid gap-4 lg:grid-cols-3 lg:gap-5">
+        <Link href="/cash" className="dark-panel press flex flex-col p-5 lg:p-6">
+          <span className="text-side-text">Cash remaining</span>
+          <span className={`mt-1 text-[42px] font-extrabold leading-none ${money.cash < 0 ? "text-[#ffc4b8]" : ""}`}>{inr(money.cash)}</span>
+          <span className="mt-auto grid grid-cols-2 gap-3 pt-6">
+            <span><span className="block text-[14px] text-side-text">Came in this month</span><b className="text-[19px]">{inr(flow.collected + flow.putIn)}</b></span>
+            <span><span className="block text-[14px] text-side-text">Went out</span><b className="text-[19px]">{inr(flow.garlic + flow.labour + flow.packing + flow.delivery + flow.expenses + flow.takenOut)}</b></span>
+          </span>
+        </Link>
+
+        <Link href="/stock" className="card press flex flex-col hover:!border-brand">
+          <span className="text-muted">Garlic lasts</span>
+          <span className={`mt-1 text-[32px] font-bold leading-none ${daysLeft !== null && daysLeft < 2 ? "text-loss" : ""}`}>{daysLeft === null ? "—" : `${daysLeft} day${daysLeft === 1 ? "" : "s"}`}</span>
+          {daysLeft !== null && (
+            <span className="my-3 flex flex-wrap gap-0.5" aria-hidden="true">
+              {Array.from({ length: Math.min(14, Math.max(7, daysLeft)) }, (_, i) => (
+                <Icon key={i} name="bulb" size={25} className={i < daysLeft ? (daysLeft < 3 ? "text-loss" : "text-brand") : "text-line"} />
+              ))}
+            </span>
+          )}
+          <span className="mt-auto grid grid-cols-2 gap-3">
+            <span><span className="block text-[14px] text-muted">Peeled, ready</span><b className={`text-[19px] ${short > 0 ? "text-loss" : ""}`}>{kg(peeled)}</b></span>
+            <span><span className="block text-[14px] text-muted">Raw</span><b className="text-[19px]">{kg(raw)}</b></span>
+          </span>
+        </Link>
+
+        <Link href="/dues" className="card press flex flex-col hover:!border-brand">
+          <span className="text-muted">Customers owe you</span>
+          <span className="mt-1 text-[32px] font-bold leading-none">{inr(money.owedToYou)}</span>
+          <span className="mt-auto block pt-4">
+            {dues.length === 0 && <span className="text-muted">Everyone has paid.</span>}
+            {[...dues].sort((a, b) => b.owes - a.owes).slice(0, 3).map((d) => (
+              <span key={d.customer.id} className="flex justify-between gap-3 border-t border-line-soft py-1.5 text-[15px]"><span className="truncate">{d.customer.name}</span><b>{inr(d.owes)}</b></span>
+            ))}
+          </span>
+        </Link>
       </div>
 
-      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-2">
-        <Section title={toDeliver.length ? `Deliver by tomorrow: ${kg(deliverKg)}` : "Deliver by tomorrow"} right={<Link href="/deliveries" className="text-[15px] font-medium text-brand hover:underline">All deliveries</Link>}>
+      <div className="mb-5 grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
+        <Section title={todo.length ? `To do (${Math.min(6, todo.length)})` : "To do"}>
+          {todo.length === 0 ? (
+            <Empty>Nothing needs you right now.</Empty>
+          ) : (
+            <ul>
+              {todo.slice(0, 6).map((t, i) => (
+                <li key={i} className="flex gap-3 border-b border-line-soft py-3 last:border-0 last:pb-0">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${t.red ? "bg-loss-soft text-loss" : "bg-warn-soft text-warn"}`}><Icon name={t.red ? "alert" : "clock"} size={20} /></span>
+                  <span className="self-center">{t.node}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section title={toDeliver.length ? `Deliver by tomorrow: ${kg(deliverKg)}` : "Deliver by tomorrow"} right={<Link href="/deliveries" className="text-[15px] font-semibold text-brand hover:underline">All deliveries</Link>}>
           {toDeliver.length === 0 ? (
             <Empty>Nothing left to deliver. <Link href="/orders/new" className={link}>Write a new order</Link></Empty>
           ) : (
             <ul>
               {toDeliver.slice(0, 6).map(({ o, c }) => (
-                <li key={o.id}>
-                  <Link href={`/orders/${o.id}`} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2.5 hover:bg-ground">
-                    <span><b>{c.name}</b> <span className={o.deliveryDate < today ? "text-loss" : "text-muted"}>{o.deliveryDate < today ? `due ${shortDate(o.deliveryDate)}` : o.deliveryDate === today ? "today" : "tomorrow"}</span></span>
-                    <span className="whitespace-nowrap font-semibold">{kg(o.kg)}</span>
+                <li key={o.id} className="border-b border-line-soft last:border-0">
+                  <Link href={`/orders/${o.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
+                    <span><b>{c.name}</b> <span className={o.deliveryDate < today ? "font-semibold text-loss" : "text-muted"}>{o.deliveryDate < today ? `late, due ${shortDate(o.deliveryDate)}` : o.deliveryDate === today ? "today" : "tomorrow"}</span></span>
+                    <span className="flex items-center gap-1 whitespace-nowrap font-bold">{kg(o.kg)}<Icon name="next" size={18} className="text-muted" /></span>
                   </Link>
                 </li>
               ))}
@@ -93,21 +156,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           )}
           {toDeliver.length > 6 && <p className="pt-2 text-[15px] text-muted">and {toDeliver.length - 6} more</p>}
         </Section>
-
-        <Section title="To do">
-          {todo.length === 0 ? (
-            <Empty>Nothing needs you right now.</Empty>
-          ) : (
-            <ul>
-              {todo.slice(0, 6).map((t, i) => (
-                <li key={i} className={`border-b border-line-soft py-2.5 ${t.red ? "text-loss" : ""}`}>{t.node}</li>
-              ))}
-            </ul>
-          )}
-        </Section>
       </div>
 
-      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+      <div className="mb-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-5">
         <Section title="Profit" className="lg:col-span-2" right={<Link href="/profit" className="text-[15px] font-medium text-brand hover:underline">Full profit page</Link>}>
           <div className="pick mb-3 mt-1">
             <ChipLink href="/?p=today" on={p === "today"}>Today</ChipLink>
@@ -124,7 +175,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </Section>
         <div className="lg:col-span-3">
           <HideableChart id="home-weeks" title="Sales and profit by week, this month" enabled={s.showGraphs} summary={weeks.length ? weeks.map((w) => `${w.label}: ${inr(w.profit)}`).join(", ") : "No sales yet this month."}>
-            <MoneyBars data={weeks} height={280} bars={[{ key: "sales", name: "Sales", color: "#b4bac2" }, { key: "profit", name: "Profit", color: "#1f3fa8" }]} />
+            <MoneyBars data={weeks} height={280} bars={[{ key: "sales", name: "Sales", color: "var(--color-c5)" }, { key: "profit", name: "Profit", color: "var(--color-c1)" }]} />
           </HideableChart>
         </div>
       </div>

@@ -2,150 +2,187 @@
 @import "@fontsource-variable/anek-latin/wdth.css";
 
 /*
-  A trader's ledger: white paper, black print, thin rules.
-  Pen blue = something you type or press. Red = money lost or missing. Nothing else gets a colour.
+  Colours come from the garlic itself and the mandi.
+  Plum   = garlic skin: menu, main figure, links, what is selected.
+  Marigold = the one thing to press next. Never used for plain decoration.
+  Green / red / amber = good, bad, needs attention. Always with words, never colour alone.
 */
-@theme {
-  --color-brand: #1f3fa8; /* pen blue */
-  --color-brand-dark: #162f82;
-  --color-brand-mid: #1f3fa8;
-  --color-brand-soft: #eef2fb;
-  --color-cover: #7a1e20; /* the red cloth cover of a khata */
-  --color-ground: #f4f5f6;
-  --color-line: #d3d7dc;
-  --color-line-soft: #e5e8eb;
-  --color-line-strong: #9aa1aa;
-  --color-ink: #14171b;
-  --color-ink-2: #343a42;
-  --color-muted: #596069;
-  --color-gain: #14683f;
-  --color-loss: #c0271d;
-  --color-loss-soft: #fdf0ee;
-  --color-warn: #8a4b00;
-  --color-warn-soft: #fbf4e6;
+@theme static {
+  --color-side: #2b1027;
+  --color-side-2: #44203e;
+  --color-side-text: #dccbd9;
+  --color-brand: #75246a;
+  --color-brand-dark: #591a50;
+  --color-brand-soft: #f7edf5;
+  --color-accent: #ffb91d;
+  --color-accent-dark: #f2a600;
+  --color-ground: #f4f4f6;
+  --color-line: #e3e1e6;
+  --color-line-soft: #eeedf0;
+  --color-line-strong: #928c97;
+  --color-ink: #1d161c;
+  --color-ink-2: #453c44;
+  --color-muted: #655d66;
+  --color-gain: #0f6b43;
+  --color-gain-soft: #e5f4ec;
+  --color-loss: #ba2318;
+  --color-loss-soft: #fdebe9;
+  --color-warn: #8a4700;
+  --color-warn-soft: #fff2d9;
+  /* Graphs */
+  --color-c1: #75246a;
+  --color-c2: #f5ac0c;
+  --color-c3: #bb79b0;
+  --color-c4: #5d5560;
+  --color-c5: #b8b1bb;
+  --color-c6: #dcd7de;
   --font-sans: "Anek Latin Variable", "Noto Sans", sans-serif;
   --font-weight-medium: 500;
-  --font-weight-semibold: 580;
-  --font-weight-bold: 640;
-  --font-weight-extrabold: 640;
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 3px;
-  --radius-xl: 3px;
-  --radius-2xl: 3px;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 680;
+  --font-weight-extrabold: 740;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 }
 
 html,
 body {
-  background: #fff;
+  background: var(--color-ground);
   color: var(--color-ink);
 }
 body {
   font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums lining-nums;
 }
-h1 {
-  font-stretch: 88%;
-  letter-spacing: -0.01em;
+h1,
+h2 {
+  text-wrap: balance;
+}
+button,
+summary {
+  cursor: pointer;
 }
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 3px solid var(--color-brand);
   outline-offset: 2px;
+  border-radius: 6px;
+}
+.bg-side {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-side-2) transparent;
+}
+.on-dark a:focus-visible,
+.on-dark button:focus-visible {
+  outline-color: var(--color-accent);
 }
 
-/* Cloth cover with the white binding thread */
-.spine {
-  background: repeating-linear-gradient(#fff 0 9px, transparent 9px 16px) 6px 0 / 1.5px 100% no-repeat var(--color-cover);
-}
-
-/* Wide tables scroll inside their own column, never the whole page */
+/* Wide tables scroll inside their own panel, never the whole page */
 .grid > * {
   min-width: 0;
 }
 [id] {
-  scroll-margin-top: 64px;
+  scroll-margin-top: 72px;
 }
 
-/* You write here: blue ink */
+/* Panels */
+.card,
+.slip {
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 18px 16px;
+  min-width: 0;
+}
+.slip {
+  border: 2px solid var(--color-brand);
+}
+@media (min-width: 640px) {
+  .card,
+  .slip {
+    padding: 20px 22px;
+  }
+}
+.dark-panel {
+  border-radius: 16px;
+  background: var(--color-side);
+  color: #fff;
+}
+
+/* Boxes you type in */
 .inp {
   width: 100%;
-  height: 44px;
+  height: 48px;
   border: 1px solid var(--color-line-strong);
   background: #fff;
-  border-radius: 3px;
-  padding: 0 11px;
-  font-weight: 560;
+  border-radius: 10px;
+  padding: 0 13px;
+  font-weight: 550;
   font-size: 17px;
-  color: var(--color-brand);
+  color: var(--color-ink);
 }
 .inp::placeholder {
-  color: #7d848d;
+  color: #746c76;
   font-weight: 400;
 }
 .inp:hover {
   border-color: var(--color-ink-2);
 }
 .inp:focus {
-  outline: 2px solid var(--color-brand);
-  outline-offset: -1px;
+  outline: 3px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
+  outline-offset: 0;
   border-color: var(--color-brand);
 }
 textarea.inp {
   height: auto;
-  padding: 10px 11px;
+  padding: 10px 13px;
 }
 select.inp {
   appearance: auto;
 }
-
-/* A section of the page: a printed rule on top, no box */
-.card {
-  border-top: 1.5px solid var(--color-ink);
-  padding-top: 12px;
-  min-width: 0;
-}
-/* A slip of paper: bills, the order total */
-.slip {
-  border: 1px solid var(--color-line-strong);
-  border-top: 4px solid var(--color-ink);
-  background: #fff;
-  padding: 18px 20px 20px;
-  min-width: 0;
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand);
 }
 
-/* Key figures in one ruled strip */
+/* Key figures. The first one is the page's answer, so it is dark. */
 .figures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1.5px solid var(--color-ink);
-  border-bottom: 1px solid var(--color-line);
-  margin-bottom: 36px;
+  gap: 10px;
+  margin-bottom: 20px;
 }
 .figures > * {
-  padding: 12px 14px 14px 0;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 14px 15px 15px;
   min-width: 0;
 }
-.figures > :nth-child(even) {
-  border-left: 1px solid var(--color-line);
-  padding-left: 14px;
+.figures > :first-child {
+  background: var(--color-side);
+  border-color: var(--color-side);
+  color: #fff;
 }
-.figures > :nth-child(n + 3) {
-  border-top: 1px solid var(--color-line);
+.figures > :first-child .text-muted {
+  color: var(--color-side-text);
+}
+.figures > :first-child .text-loss,
+.figures > :first-child .text-warn {
+  color: #ffc4b8;
 }
 @media (min-width: 1024px) {
   .figures {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
   }
   .figures > * {
-    padding: 14px 20px 18px 0;
-  }
-  .figures > * + * {
-    border-left: 1px solid var(--color-line);
-    border-top: 0 !important;
-    padding-left: 20px;
+    padding: 18px 20px 19px;
   }
 }
 
@@ -156,24 +193,31 @@ select.inp {
 }
 .tbl th {
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--color-muted);
-  padding: 6px 14px 6px 0;
-  border-bottom: 1px solid var(--color-line-strong);
+  padding: 6px 14px 8px 0;
+  border-bottom: 1px solid var(--color-line);
   white-space: nowrap;
 }
 .tbl td {
-  padding: 9px 14px 9px 0;
+  padding: 11px 14px 11px 0;
   border-bottom: 1px solid var(--color-line-soft);
   vertical-align: middle;
+}
+.tbl tbody tr:last-child td,
+.tbl tfoot td {
+  border-bottom: 0;
+}
+.tbl tfoot td {
+  border-top: 1px solid var(--color-line);
 }
 .tbl th:last-child,
 .tbl td:last-child {
   padding-right: 0;
 }
 .tbl tbody tr:hover td {
-  background: var(--color-ground);
+  background: var(--color-brand-soft);
 }
 .tbl .r {
   text-align: right;
@@ -182,21 +226,24 @@ select.inp {
   padding-left: 12px;
 }
 
-/* A statement: label left, amount right. The total is ruled off like in a book. */
+/* A statement: label left, amount right, total in its own band */
 .sum {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
-  padding: 7px 0;
+  padding: 8px 0;
 }
 .sum + .sum {
   border-top: 1px solid var(--color-line-soft);
 }
 .sum.total {
-  border-top: 1px solid var(--color-ink);
-  border-bottom: 3px double var(--color-ink);
-  font-weight: 640;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-brand-soft);
+  padding: 11px 13px;
+  font-weight: 680;
   font-size: 18px;
 }
 .sum.total + .sum {
@@ -207,40 +254,87 @@ select.inp {
 .pick {
   display: inline-flex;
   flex-wrap: wrap;
+  gap: 6px;
 }
-.pick > * {
+.pick > form {
+  display: contents;
+}
+.pick > :not(form),
+.pick > form > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
-  padding: 0 15px;
+  height: 44px;
+  padding: 0 16px;
   border: 1px solid var(--color-line-strong);
-  margin-left: -1px;
-  margin-top: -1px;
+  border-radius: 10px;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 550;
   background: #fff;
   white-space: nowrap;
 }
-.pick > *:hover {
+.pick > :not(form):hover,
+.pick > form > button:hover {
+  border-color: var(--color-brand);
   background: var(--color-brand-soft);
 }
 .pick > [aria-pressed="true"],
 .pick > [aria-current] {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
+  background: var(--color-brand);
+  border-color: var(--color-brand);
   color: #fff;
 }
 
+/* Status words */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-line-soft);
+  color: var(--color-ink-2);
+}
+.badge.good {
+  background: var(--color-gain-soft);
+  color: var(--color-gain);
+}
+.badge.warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.wait {
+  border-radius: 16px;
+  background: #e7e5ea;
+}
 @media (prefers-reduced-motion: no-preference) {
   a,
   button,
   .inp {
-    transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  button:active,
+  .press:active {
+    transform: scale(0.98);
+  }
+  .wait {
+    animation: wait 1.1s ease-in-out infinite alternate;
+  }
+  @keyframes wait {
+    to {
+      opacity: 0.5;
+    }
   }
 }
 
 @media print {
+  html,
+  body {
+    background: #fff;
+  }
   .no-print {
     display: none !important;
   }

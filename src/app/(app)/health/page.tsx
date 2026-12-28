@@ -43,13 +43,13 @@ export default async function HealthPage() {
   const per = (x: number) => x / p.kg;
   const price = per(p.sales);
   const parts = [
-    { label: "Garlic", v: per(p.garlic), color: "#14171b" },
-    { label: "Labour", v: per(p.labour), color: "#4a525c" },
-    { label: "Packing", v: per(p.packing), color: "#7d8691" },
-    { label: "Delivery", v: per(p.delivery), color: "#a6adb6" },
-    { label: "Spoiled", v: per(p.spoilage), color: "#c0271d" },
-    { label: "Rent & bills", v: per(p.fixed), color: "#cdd2d8" },
-    { label: "You keep", v: per(p.profit), color: "#1f3fa8" },
+    { label: "Garlic", v: per(p.garlic), color: "var(--color-c1)" },
+    { label: "Labour", v: per(p.labour), color: "var(--color-c3)" },
+    { label: "Packing", v: per(p.packing), color: "var(--color-c4)" },
+    { label: "Delivery", v: per(p.delivery), color: "var(--color-c5)" },
+    { label: "Spoiled", v: per(p.spoilage), color: "var(--color-loss)" },
+    { label: "Rent & bills", v: per(p.fixed), color: "var(--color-c6)" },
+    { label: "You keep", v: per(p.profit), color: "var(--color-c2)" },
   ];
 
   // 2. Business and home orders, 4. customers
@@ -98,11 +98,11 @@ export default async function HealthPage() {
         <div className="mb-7"><Notice>{p.estimated} of {p.orders} orders use an estimated cost. <Link href="/closing" className="font-semibold underline">Close the week</Link> to make them final.</Notice></div>
       )}
 
-      <div className="mb-9"><MoneyMap m={money} cashLink /></div>
+      <div className="mb-5"><MoneyMap m={money} cashLink /></div>
 
-      <section className="card mb-9">
+      <section className="card mb-5">
         <h2 className="text-[19px] font-bold leading-snug">Where {inr(price)} goes when you sell 1 kg</h2>
-        <div className="my-3 flex h-10 w-full gap-px" aria-hidden="true">
+        <div className="my-4 flex h-12 w-full gap-0.5 overflow-hidden rounded-lg" aria-hidden="true">
           {parts.filter((x) => x.v > 0).map((x) => <div key={x.label} style={{ width: `${(x.v / parts.reduce((a, y) => a + Math.max(0, y.v), 0)) * 100}%`, background: x.color }} />)}
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -115,7 +115,7 @@ export default async function HealthPage() {
         </dl>
       </section>
 
-      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-2">
+      <div className="mb-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-2">
         <section className="card">
           <h2 className="text-[19px] font-bold leading-snug">Business or home: which pays more?</h2>
           <p className="mb-2 text-[14px] text-muted">Before rent and bills</p>
@@ -146,7 +146,7 @@ export default async function HealthPage() {
           ) : (
             <>
               <p className="text-[15px]">You must sell <b>{kg(Math.ceil(be.kg))}</b> every {DAYS} days to cover rent and bills. You sold <b>{kg(p.kg)}</b>.</p>
-              <div className="my-3 h-2 bg-line-soft"><div className={`h-full ${p.kg >= be.kg ? "bg-brand-mid" : "bg-warn"}`} style={{ width: `${Math.min(100, (p.kg / Math.max(p.kg, be.kg)) * 100)}%` }} /></div>
+              <div className="my-3 h-3 overflow-hidden rounded-full bg-line-soft"><div className={`h-full ${p.kg >= be.kg ? "bg-gain" : "bg-warn"}`} style={{ width: `${Math.min(100, (p.kg / Math.max(p.kg, be.kg)) * 100)}%` }} /></div>
               {be.safetyPct !== null && (
                 <p className={`text-sm font-semibold ${be.safetyPct >= 0 ? "text-gain" : "text-loss"}`}>
                   {be.safetyPct >= 0 ? `Sales can fall ${be.safetyPct.toFixed(0)}% before you make a loss.` : `You need ${kg(Math.ceil(be.kg - p.kg))} more to stop losing money.`}
@@ -159,7 +159,7 @@ export default async function HealthPage() {
         </section>
       </div>
 
-      <section className="card mb-9">
+      <section className="card mb-5">
         <h2 className="text-[19px] font-bold leading-snug">Real profit from each customer</h2>
         <p className="mb-2 text-[14px] text-muted">After delivery and a share of rent, bills and spoilage by kg. You want {target}% margin.</p>
         <div className="overflow-x-auto">
@@ -182,7 +182,7 @@ export default async function HealthPage() {
         {share > 30 && <p className="py-3 text-sm text-warn">{biggest.name} is {share.toFixed(0)}% of your sales. Losing them would hurt, so find more customers like them.</p>}
       </section>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
         <section className="card" id="buy">
           <h2 className="mb-2 text-[19px] font-bold leading-snug">Buy and peel</h2>
           <p className="text-[15px]">
@@ -198,7 +198,7 @@ export default async function HealthPage() {
           <Line label="Cash remaining now" value={inr(money.cash)} />
           {cash.map((c) => <Line key={c.week} label={`End of week ${c.week}`} value={inr(c.close)} bad={c.close < 0} />)}
           {lowest.close < 0 && <p className="mt-2 text-sm font-semibold text-loss">Cash may run short in week {lowest.week}. Collect dues or buy less.</p>}
-          <p className="mt-2 text-[13px] text-muted">A careful guess: new credit sales are not counted until paid. <Link href="/cash" className="underline">See cash flow</Link></p>
+          <p className="mt-2 text-[14px] text-muted">A careful guess: new credit sales are not counted until paid. <Link href="/cash" className="underline">See cash flow</Link></p>
         </section>
 
         <section className="card">

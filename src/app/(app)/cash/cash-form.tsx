@@ -14,7 +14,7 @@ export function CashForm({ today }: { today: string }) {
         <button type="button" aria-pressed={kind === "in"} onClick={() => setKind("in")}>I put money in</button>
         <button type="button" aria-pressed={kind === "out"} onClick={() => setKind("out")}>I took money out</button>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[2fr_3fr] gap-3">
         <Field label="Amount (₹)" htmlFor="c-amount"><input id="c-amount" name="amount" type="number" min="1" step="1" inputMode="decimal" className="inp" required /></Field>
         <Field label="Date" htmlFor="c-date"><input id="c-date" name="date" type="date" className="inp" defaultValue={today} max={today} /></Field>
       </div>

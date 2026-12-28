@@ -42,7 +42,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <h2 className="mb-2 text-[19px] font-bold leading-snug">{monthLabel(month)}</h2>
           {list.length === 0 ? (
@@ -59,7 +59,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                       <td>{e.note}</td>
                       <td>
                         {e.recurring ? (
-                          <span className="flex items-center gap-2">Monthly <QuickAction action={stopRecurring} hidden={{ id: e.id }} confirm="Stop adding this every month?" className="text-[12px] text-muted underline">stop</QuickAction></span>
+                          <span className="flex items-center gap-2">Monthly <QuickAction action={stopRecurring} hidden={{ id: e.id }} confirm="Stop adding this every month?" className="text-[14px] text-muted underline">stop</QuickAction></span>
                         ) : e.recurringSourceId ? "Monthly" : "—"}
                       </td>
                       <td className="r font-semibold">{inr(e.amount)}</td>
@@ -73,14 +73,14 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           )}
           <p className="py-3 text-[14px] text-muted">Labour paid per kg and packing are already counted in each order, so don&apos;t add them here.</p>
         </div>
-        <div className="card">
+        <div className="card" id="add">
           <h2 className="mb-3 text-[19px] font-bold leading-snug">Add an expense</h2>
           <ActionForm action={addExpense} className="flex flex-col gap-3">
             <div>
               <label htmlFor="category" className="mb-1 block text-[14px] font-medium text-ink-2">What for</label>
               <select id="category" name="category" className="inp">{CATS.map((c) => <option key={c}>{c}</option>)}</select>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-[2fr_3fr] gap-2.5">
               <div>
                 <label htmlFor="amount" className="mb-1 block text-[14px] font-medium text-ink-2">Amount (₹)</label>
                 <input id="amount" name="amount" type="number" min="1" step="1" inputMode="decimal" className="inp" required />

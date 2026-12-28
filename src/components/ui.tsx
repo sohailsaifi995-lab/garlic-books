@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { inr } from "@/lib/format";
+import { Icon } from "./icons";
 
 export function PageHeader({
   title,
@@ -13,14 +14,14 @@ export function PageHeader({
   back?: { href: string; label: string };
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div>
         {back && (
-          <Link href={back.href} className="no-print mb-1 inline-block text-[15px] font-medium text-brand hover:underline">
+          <Link href={back.href} className="no-print mb-1 inline-flex h-9 items-center text-[15px] font-medium text-brand hover:underline">
             ‹ {back.label}
           </Link>
         )}
-        <h1 className="text-[30px] font-bold leading-[1.1] lg:text-[36px]">{title}</h1>
+        <h1 className="text-[28px] font-extrabold leading-[1.15] lg:text-[34px]">{title}</h1>
         {sub && <div className="mt-1 text-[15px] text-muted">{sub}</div>}
       </div>
       {right}
@@ -57,7 +58,7 @@ export function Stat({
   return (
     <div>
       <div className="text-[14px] leading-snug text-muted">{label}</div>
-      <div className={`mt-1 text-[27px] font-bold leading-none lg:text-[32px] ${tone === "red" ? "text-loss" : ""} ${valueClass}`}>{value}</div>
+      <div className={`mt-1 text-[26px] font-bold leading-none lg:text-[31px] ${tone === "red" ? "text-loss" : ""} ${valueClass}`}>{value}</div>
       {sub && <div className="mt-1.5 text-[14px] leading-snug text-muted">{sub}</div>}
     </div>
   );
@@ -89,8 +90,13 @@ export function ChipLink({ href, on, children }: { href: string; on: boolean; ch
 }
 
 export function Notice({ tone = "amber", children }: { tone?: "amber" | "red" | "green" | "plain"; children: React.ReactNode }) {
-  const cls = tone === "red" ? "border-loss" : tone === "amber" ? "border-warn" : "border-ink";
-  return <div className={`border-l-[3px] py-0.5 pl-3 text-[15px] ${cls}`}>{children}</div>;
+  const cls = tone === "red" ? "bg-loss-soft text-loss" : tone === "amber" ? "bg-warn-soft text-warn" : tone === "green" ? "bg-gain-soft text-gain" : "bg-brand-soft text-brand";
+  return (
+    <div className="flex gap-3 rounded-xl border border-line bg-white px-4 py-3 text-[15px]">
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${cls}`}><Icon name={tone === "green" ? "check" : "alert"} size={18} /></span>
+      <div className="min-w-0 self-center">{children}</div>
+    </div>
+  );
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
@@ -104,20 +110,20 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
         {label}
       </label>
       {children}
-      {hint && <div className="mt-1 text-[13px] text-muted">{hint}</div>}
+      {hint && <div className="mt-1 text-[14px] text-muted">{hint}</div>}
     </div>
   );
 }
 
 export function TypeTag({ children }: { children: React.ReactNode }) {
-  return <span className="text-[14px] text-muted">{children}</span>;
+  return <span className="badge">{children}</span>;
 }
 
 export const btnPrimary =
-  "inline-flex h-11 items-center justify-center rounded-md bg-brand px-5 text-[16px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
+  "inline-flex h-11 items-center justify-center rounded-md bg-accent px-5 text-[16px] font-semibold text-side hover:bg-accent-dark disabled:opacity-60";
 export const btnOutline =
   "inline-flex h-11 items-center justify-center rounded-md border border-brand bg-white px-4 text-[15px] font-semibold text-brand hover:bg-brand-soft";
 export const btnSmall =
-  "inline-flex h-10 items-center justify-center rounded-md border border-line-strong bg-white px-3 text-[15px] font-medium text-ink hover:bg-brand-soft";
+  "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-md border border-line-strong bg-white px-3 text-[15px] font-medium text-ink hover:bg-brand-soft";
 export const btnWhatsApp =
-  "inline-flex h-9 items-center justify-center whitespace-nowrap rounded-md border border-line-strong bg-white px-3 text-[14px] font-semibold text-brand hover:bg-brand-soft";
+  "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-md border border-brand bg-white px-3 text-[15px] font-semibold text-brand hover:bg-brand-soft";

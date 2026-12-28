@@ -13,10 +13,10 @@ import { ChipLink, Empty, PageHeader, Stat, TypeTag, btnSmall } from "@/componen
 import { setDeliveryStatus } from "../actions";
 
 const NEXT: Record<string, { label: string; next: string; cls: string }> = {
-  to_pack: { label: "To pack · tap when packed", next: "packed", cls: "border-brand bg-white text-brand" },
-  packed: { label: "Packed · tap when out", next: "out", cls: "border-brand bg-brand-soft text-brand" },
+  to_pack: { label: "To pack · tap when packed", next: "packed", cls: "border-accent bg-accent text-side hover:bg-accent-dark" },
+  packed: { label: "Packed · tap when out", next: "out", cls: "border-accent bg-accent text-side hover:bg-accent-dark" },
   out: { label: "Out for delivery · tap when done", next: "delivered", cls: "border-brand bg-brand text-white" },
-  delivered: { label: "Delivered ✓ (tap to undo)", next: "to_pack", cls: "border-line bg-white text-muted" },
+  delivered: { label: "Delivered (tap to undo)", next: "to_pack", cls: "border-line bg-white text-muted" },
 };
 const PAY: Record<string, string> = { paid: "Paid", later: "Pay later", part: "Part paid" };
 
@@ -81,17 +81,17 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         }
       />
       <div className="figures">
-        <Stat label="Garlic to deliver" value={kg(totalKg)} sub={`${rows.length} orders · ${packets} packets`} />
+        <Stat label="Garlic to deliver" value={kg(totalKg)} sub={`${rows.length} order${rows.length === 1 ? "" : "s"} · ${packets} packets`} />
         <Stat label="Peeled stock now" value={kg(Math.max(0, stock.peeled))} sub={`Raw: ${kg(stock.raw)}`} />
         {short > 0 ? (
           <Stat tone="red" label="Short" value={kg(short)} valueClass="text-loss" sub={`Give about ${kg(Math.ceil(short / (costs.ratioPct / 100)))} raw`} />
         ) : (
-          <Stat label="Still to pack" value={kg(pendingKg)} sub={`${pending.length} orders`} />
+          <Stat label="Still to pack" value={kg(pendingKg)} sub={`${pending.length} order${pending.length === 1 ? "" : "s"}`} />
         )}
         <Stat label="Delivered" value={`${done} of ${rows.length}`} sub="Tap the status to move it on" />
       </div>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
         <div className="flex flex-col gap-3 lg:col-span-2">
           {rows.length === 0 && <Empty>No deliveries for this day. New orders show up here by their delivery date.</Empty>}
           {rows.map(({ o, c }, i) => {
@@ -99,9 +99,9 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             const t = orderTotals(o);
             const collect = Math.max(0, t.sale - o.amountPaid);
             return (
-              <div key={o.id} className="flex flex-col gap-3 border-b border-line pb-5 pt-1">
+              <div key={o.id} className="card flex flex-col gap-4">
                 <div className="flex items-start gap-3">
-                  <div className="hidden w-6 shrink-0 text-muted sm:block">{i + 1}</div>
+                  <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand-soft font-bold text-brand sm:flex">{i + 1}</div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold">
                       {c.name} <TypeTag>{c.type}</TypeTag>
@@ -133,7 +133,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             );
           })}
         </div>
-        <div className="flex flex-col gap-9">
+        <div className="flex flex-col gap-4 lg:gap-5">
           <div className="card">
             <h2 className="mb-2 text-[19px] font-bold leading-snug">Packing list</h2>
             <div className="flex justify-between border-b border-line-soft py-2.5"><span>{s.packetSizeKg} kg packets</span><b>{packets}</b></div>
@@ -143,7 +143,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
           <div className="card">
             <h2 className="text-[19px] font-bold leading-snug">Send to delivery boy</h2>
             <p className="mb-3 mt-1 text-sm text-muted">One WhatsApp message with every address, kg, phone number and cash to collect.</p>
-            <a href={waShare(listText)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
+            <a href={waShare(listText)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent font-bold text-side hover:bg-accent-dark">
               Share list on WhatsApp
             </a>
           </div>

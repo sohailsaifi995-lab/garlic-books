@@ -8,7 +8,7 @@ import { getSettings } from "@/lib/settings";
 import { HideableChart } from "@/components/charts";
 import { ChipLink, Empty, PageHeader, TypeTag } from "@/components/ui";
 
-const COLORS = ["#14171b", "#1f3fa8", "#7d8691", "#b4bac2", "#4a525c", "#cdd2d8"];
+const COLORS = ["var(--color-c1)", "var(--color-c2)", "var(--color-c3)", "var(--color-c5)", "var(--color-c4)", "var(--color-c6)"];
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ t?: string; f?: string; q?: string }> }) {
   const user = await requireUser();
@@ -60,10 +60,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         title="Customers"
         sub={`${stats.length} customers · ${types.map((x) => `${byType.find((b) => b.type === x)?.count ?? 0} ${x.toLowerCase()}`).join(" · ")}`}
         right={
-          <form action="/customers" className="flex">
+          <form action="/customers" className="flex w-full sm:w-auto">
             <input type="hidden" name="t" value={t} />
             <input type="hidden" name="f" value={f} />
-            <input name="q" defaultValue={q} placeholder="Search name or phone" aria-label="Search customers" className="h-11 w-72 max-w-full rounded-xl border border-line-strong bg-white px-3 text-[15px]" />
+            <input name="q" defaultValue={q} placeholder="Search name or phone" aria-label="Search customers" className="inp sm:!w-72" />
           </form>
         }
       />
@@ -81,7 +81,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <div className="flex justify-between"><b>{b.type}s</b><span className="text-[14px] text-muted">{b.count} customers</span></div>
                 <div className="my-1 text-2xl font-bold">{inr(b.sales)}</div>
                 <div className="text-[14px] text-muted">{kg(b.kg)}{b.every ? ` · orders every ${b.every} days` : ""}</div>
-                <div className="mt-2.5 h-2 bg-line-soft">
+                <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line">
                   <div className="h-full" style={{ width: `${totalSales ? (b.sales / totalSales) * 100 : 0}%`, background: COLORS[i % COLORS.length] }} />
                 </div>
                 <div className="mt-1 text-[14px] text-muted">{totalSales ? Math.round((b.sales / totalSales) * 100) : 0}% of sales</div>

@@ -74,7 +74,7 @@ export default async function MandiPage() {
         <Stat label={`Highest you can pay for ${s.targetMarginPct}%`} value={limit > 0 ? `${inr(limit, 2)}/kg` : "—"} sub={`At ${inr(s.usualPrice)} selling price`} />
       </div>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <HideableChart
             id="mandi-rates"
@@ -83,13 +83,13 @@ export default async function MandiPage() {
             summary={series.length ? series.map((x) => `${x.label} ${inr(x.rate)}`).join(" · ") : "No rates yet."}
           >
             {series.length ? (
-              <MoneyBars data={series} bars={[{ key: "rate", name: "Rate", color: "#9aa1aa" }]} refLine={limit > 0 ? { y: Math.round(limit * 100) / 100, label: `Your limit ${inr(limit)}` } : undefined} />
+              <MoneyBars data={series} bars={[{ key: "rate", name: "Rate", color: "var(--color-c5)" }]} refLine={limit > 0 ? { y: Math.round(limit * 100) / 100, label: `Your limit ${inr(limit)}` } : undefined} />
             ) : (
               <Empty>Save a few rates and the graph appears here.</Empty>
             )}
           </HideableChart>
         </div>
-        <div className="flex flex-col gap-9 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:gap-5 lg:col-span-2">
           <div className="card">
             <h2 className="mb-3 text-[19px] font-bold leading-snug">Note today&apos;s rate</h2>
             <ActionForm action={addMandiRate} className="flex flex-col gap-3">

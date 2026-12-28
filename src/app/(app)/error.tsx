@@ -9,7 +9,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           ? error.message
           : "Please try again. If it keeps happening, check your internet connection."}
       </p>
-      <button onClick={reset} className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 font-bold text-white">
+      <button onClick={reset} className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 font-bold text-side hover:bg-accent-dark">
         Try again
       </button>
     </div>

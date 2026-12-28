@@ -29,8 +29,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   return (
     <div>
       <PageHeader title={c.name} back={{ href: "/customers", label: "Customers" }} sub={<TypeTag>{c.type}</TypeTag>} />
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
-        <div className="flex flex-col gap-9">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:gap-5">
           <div className="card flex flex-col gap-3">
             <div className="text-[15px]">
               {prettyPhone(c.phone)}
@@ -84,7 +84,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </div>
         </div>
 
-        <div className="flex flex-col gap-9 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:gap-5 lg:col-span-2">
           <div className="card">
             <h2 className="mb-2 text-[19px] font-bold leading-snug">Order history</h2>
             {history.length === 0 ? (
@@ -143,7 +143,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 function Box({ label, value, cls = "" }: { label: string; value: string; cls?: string }) {
   return (
     <div className="rounded-xl bg-white px-3 py-2.5 ring-1 ring-line">
-      <div className="text-[12px] text-muted">{label}</div>
+      <div className="text-[14px] text-muted">{label}</div>
       <div className={`text-[19px] font-bold leading-snug ${cls}`}>{value}</div>
     </div>
   );

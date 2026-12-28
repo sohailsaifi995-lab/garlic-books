@@ -80,9 +80,10 @@ export function OrderForm(props: {
   const after = props.peeledStock - k;
 
   return (
-    <form action={action} className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
-      <div className="card flex flex-col gap-4 lg:col-span-2">
-        <h2 className="text-[19px] font-bold">Customer</h2>
+    <form action={action} className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
+      <div className="flex flex-col gap-4 lg:col-span-2 lg:gap-5">
+      <section className="card flex flex-col gap-4">
+        <h2 className="text-[19px] font-bold">Who is buying?</h2>
         <div className="grid gap-3.5 sm:grid-cols-3">
           <div>
             <label htmlFor="phone" className="mb-1 block text-[14px] font-medium text-ink-2">Phone number</label>
@@ -110,7 +111,7 @@ export function OrderForm(props: {
         </div>
         {digits.length === 10 && checked === digits && (
           found ? (
-            <div className="border-l-[3px] border-ink pl-3 text-[15px]">
+            <div className="rounded-md bg-gain-soft px-4 py-3 text-[15px]">
               <b>Old customer found.</b> Details filled in. {found.orderCount} order{found.orderCount === 1 ? "" : "s"} so far
               {found.last ? `, last on ${shortDate(found.last.date)} (${found.last.kg} kg at ${inr(found.last.rate)})` : ""}.{" "}
               <Link href={`/customers/${found.id}`} className="font-semibold underline">Past orders</Link>
@@ -121,7 +122,7 @@ export function OrderForm(props: {
               )}
             </div>
           ) : (
-            <div className="border-l-[3px] border-line-strong pl-3 text-[15px]">New customer. Fill name and address once; next time it fills by itself.</div>
+            <div className="rounded-md bg-ground px-4 py-3 text-[15px]">New customer. Fill name and address once; next time it fills by itself.</div>
           )
         )}
         <div>
@@ -138,11 +139,11 @@ export function OrderForm(props: {
           </div>
         </div>
         {found?.last && (
-          <div className="flex items-center justify-between gap-3 border-y border-line py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-md bg-brand-soft px-4 py-3">
             <div className="text-sm"><div className="text-muted">Last time</div><b>{found.last.kg} kg at {inr(found.last.rate)}</b></div>
             <button
               type="button"
-              className="h-10 rounded-md border border-brand px-4 text-sm font-semibold text-brand"
+              className="h-11 rounded-md border border-brand bg-white px-4 text-sm font-semibold text-brand"
               onClick={() => { setKg(String(found.last!.kg)); setRate(String(found.last!.rate)); }}
             >
               Repeat this
@@ -150,7 +151,14 @@ export function OrderForm(props: {
           </div>
         )}
 
-        <h2 className="mt-2 border-t border-line pt-4 text-[19px] font-bold">Order</h2>
+      </section>
+      <section className="card flex flex-col gap-4">
+        <h2 className="text-[19px] font-bold">How much garlic?</h2>
+        <div className="pick" role="group" aria-label="Quick kg">
+          {[1, 2, 5, 10, 15, 20].map((q) => (
+            <button type="button" key={q} onClick={() => setKg(String(q))} aria-pressed={k === q}>{q} kg</button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 items-end gap-3.5 sm:grid-cols-3">
           <div>
             <label htmlFor="kg" className="mb-1 block text-[14px] font-medium text-ink-2">Peeled garlic (kg)</label>
@@ -181,8 +189,10 @@ export function OrderForm(props: {
             <CostFields value={own} usual={usual} onChange={setOwn} />
           </details>
         )}
+      </section>
+      <section className="card flex flex-col gap-4">
+        <h2 className="text-[19px] font-bold">Payment</h2>
         <div>
-          <span className="mb-1 block text-[14px] font-medium text-ink-2">Payment</span>
           <input type="hidden" name="payStatus" value={pay} />
           <div className="flex flex-wrap items-center gap-3">
             <div className="pick">{[["paid", "Paid"], ["later", "Pay later"], ["part", "Part paid"]].map(([v, l]) => (
@@ -197,9 +207,10 @@ export function OrderForm(props: {
           <label htmlFor="notes" className="mb-1 block text-[14px] font-medium text-ink-2">Note (optional)</label>
           <input id="notes" name="notes" className="inp" placeholder="e.g. deliver before 10 am" />
         </div>
+      </section>
       </div>
 
-      <div className="flex flex-col gap-4 lg:sticky lg:top-9">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-8">
         <div className="slip">
           <h2 className="mb-2 text-lg font-bold">This order</h2>
           <Row label={`Customer pays${k ? ` (${k} × ${inr(r)})` : ""}`} value={<b>{inr(sale)}</b>} />
@@ -211,7 +222,7 @@ export function OrderForm(props: {
               <Row label="Delivery, paid by you" value={`− ${inr(dCost)}`} muted />
               <div className="sum total mt-1.5">
                 <b>Your profit</b>
-                <span className={`text-[28px] font-bold leading-none ${profit < 0 ? "text-loss" : ""}`}>{inr(profit)}</span>
+                <span className={`text-[28px] font-bold leading-none ${k > 0 && profit < 0 ? "text-loss" : ""}`}>{k > 0 ? inr(profit) : "—"}</span>
               </div>
               {k > 0 && <div className="text-right text-[14px] text-muted">{inr(profit / k, 2)} per kg</div>}
               {k > 0 && r > 0 && r < minRate && (
@@ -225,19 +236,31 @@ export function OrderForm(props: {
               {k > 0 && from.length > 0 && own.garlicCost === "" && (
                 <p className="mt-3 text-[14px] text-muted">Garlic from: {from.map((l) => `${l.label}, ${Math.round(l.kg * 10) / 10} kg at ${inr(l.value / l.kg)}`).join(" + ")}</p>
               )}
-              <p className="mt-2 text-[13px] text-muted">Cost is an estimate{props.closedTo ? ` from the week closed on ${shortDate(props.closedTo)}` : ""}. Weekly closing makes it final.</p>
+              <p className="mt-2 text-[14px] text-muted">Cost is an estimate{props.closedTo ? ` from the week closed on ${shortDate(props.closedTo)}` : ""}. Weekly closing makes it final.</p>
               {!props.hasPurchase && (
-                <div className="mt-3 rounded-lg border-l-[3px] border-warn pl-3 text-sm">Add a garlic purchase first so the app knows your garlic cost.</div>
+                <div className="mt-3 rounded-md bg-warn-soft px-3 py-2 text-[15px]">Add a garlic purchase first so the app knows your garlic cost.</div>
               )}
             </>
           )}
           <Row label="Peeled stock after" value={<b className={after < 0 ? "text-loss" : ""}>{Math.round(props.peeledStock * 10) / 10} → {Math.round(after * 10) / 10} kg</b>} />
           {after < 0 && <p className="text-sm text-loss">Not enough peeled garlic. Peel more before delivery.</p>}
-          <div className="mt-3">
+          <div className="mt-3 hidden lg:block">
             <SubmitButton>Save order</SubmitButton>
           </div>
           {state?.message && <p role="alert" className="mt-2 text-sm font-semibold text-loss">{state.message}</p>}
-          <p className="mt-2 text-center text-[13px] text-muted">After saving you get the bill with a WhatsApp button.</p>
+          <p className="mt-2 text-center text-[14px] text-muted">After saving you get the bill with a WhatsApp button.</p>
+        </div>
+      </div>
+
+      {/* Phone: total and Save always in reach */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
+        {state?.message && <p className="mb-2 text-[15px] font-semibold text-loss">{state.message}</p>}
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="text-[22px] font-bold">{inr(sale)}</div>
+            {props.showProfit && <div className={`text-[14px] font-semibold ${profit < 0 ? "text-loss" : "text-gain"}`}>{k > 0 ? `${profit < 0 ? "Loss" : "Profit"} ${inr(Math.abs(profit))}` : "Type the kg"}</div>}
+          </div>
+          <SubmitButton className="inline-flex h-[52px] flex-1 items-center justify-center rounded-xl bg-accent text-[17px] font-bold text-side disabled:opacity-60">Save order</SubmitButton>
         </div>
       </div>
     </form>

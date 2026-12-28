@@ -112,7 +112,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         />
       </div>
 
-      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+      <div className="mb-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-5">
         <div className="card lg:col-span-2">
           <h2 className="mb-2 text-[19px] font-bold leading-snug">Where the money went</h2>
           <Line label={`Money from sales (${kg(pnl.kg)})`} value={<b>{inr(pnl.sales)}</b>} first />
@@ -134,13 +134,13 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             enabled={s.showGraphs}
             summary={weeks.map((w) => `${w.label}: ${inr(w.profit)}`).join(" · ")}
           >
-            <MoneyBars data={weeks} bars={[{ key: "profit", name: "Profit", color: "#1f3fa8" }]} />
-            <p className="mt-1 text-[13px] text-muted">After each week&apos;s share of rent & bills.</p>
+            <MoneyBars data={weeks} bars={[{ key: "profit", name: "Profit", color: "var(--color-c1)" }]} />
+            <p className="mt-1 text-[14px] text-muted">After each week&apos;s share of rent & bills.</p>
           </HideableChart>
         </div>
       </div>
 
-      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-2">
+      <div className="mb-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-2">
         <div className="card">
           <h2 className="text-[19px] font-bold leading-snug">Profit by customer type</h2>
           <p className="mb-2 text-[14px] text-muted">Before rent and bills</p>

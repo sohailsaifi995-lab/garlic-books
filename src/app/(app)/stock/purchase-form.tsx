@@ -26,13 +26,13 @@ export function PurchaseForm(p: {
     <div>
       <label htmlFor={"p-" + k} className="mb-1 block text-[14px] font-medium text-ink-2">{label}</label>
       <input id={"p-" + k} name={k} type="number" step="0.01" min="0" inputMode="decimal" className="inp" value={v[k]} onChange={set(k)} required={k === "rawKg" || k === "rate"} />
-      {hint && <div className="mt-1 text-[13px] text-muted">{hint}</div>}
+      {hint && <div className="mt-1 text-[14px] text-muted">{hint}</div>}
     </div>
   );
 
   return (
-    <ActionForm action={addPurchase} className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-5" onSuccess={() => setV((x) => ({ ...x, rawKg: "", rate: "" }))}>
-      <div className="card flex flex-col gap-3.5 lg:col-span-3">
+    <ActionForm action={addPurchase} className="grid items-start gap-4 lg:gap-5 lg:grid-cols-5" onSuccess={() => setV((x) => ({ ...x, rawKg: "", rate: "" }))}>
+      <div id="buy" className="card flex flex-col gap-3.5 lg:col-span-3">
         <div>
           <h2 className="text-[19px] font-bold leading-snug">Add purchase</h2>
           <p className="text-[14px] text-muted">The cost on the right changes as you type.</p>

@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Garlic Books",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#7a1e20",
+    background_color: "#2b1027",
+    theme_color: "#2b1027",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }

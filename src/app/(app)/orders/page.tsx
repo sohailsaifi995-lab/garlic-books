@@ -43,20 +43,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         sub={monthLabel(month)}
         
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href={qs({ m: addMonths(month, -1) })} className={btnSmall} aria-label="Previous month">‹</Link>
         <span className="px-1 text-sm font-semibold">{monthLabel(month)}</span>
         <Link href={qs({ m: addMonths(month, 1) })} className={btnSmall} aria-label="Next month">›</Link>
-        <span className="mx-1" />
+        
         <div className="pick">
         <ChipLink href={qs({ f: "all" })} on={f === "all"}>All {all.length}</ChipLink>
         <ChipLink href={qs({ f: "unpaid" })} on={f === "unpaid"}>Not fully paid {unpaidCount}</ChipLink>
         {owner && <ChipLink href={qs({ f: "loss" })} on={f === "loss"}>Lost money {lossCount}</ChipLink>}
         </div>
-        <form action="/orders" className="ml-auto flex">
+        <form action="/orders" className="flex w-full sm:ml-auto sm:w-auto">
           <input type="hidden" name="m" value={month} />
           <input type="hidden" name="f" value={f} />
-          <input name="q" defaultValue={q} placeholder="Search name or phone" aria-label="Search orders" className="h-10 w-56 rounded-xl border border-line-strong bg-white px-3 text-sm" />
+          <input name="q" defaultValue={q} placeholder="Search name or phone" aria-label="Search orders" className="inp sm:!w-60" />
         </form>
       </div>
 
@@ -94,8 +94,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td className="r">{inr(t.sale)}</td>
                     <td className="r">{inr(o.deliveryCost)}</td>
                     {owner && <td className={`r font-semibold ${t.profit < 0 ? "text-loss" : "text-gain"}`}>{t.profit >= 0 ? "+" : ""}{inr(t.profit)}</td>}
-                    <td className={o.payStatus === "paid" ? "" : "font-semibold text-warn"}>{PAY[o.payStatus]}</td>
-                    <td>{DEL[o.deliveryStatus]}</td>
+                    <td><span className={`badge ${o.payStatus === "paid" ? "good" : "warn"}`}>{PAY[o.payStatus]}</span></td>
+                    <td><span className={`badge ${o.deliveryStatus === "delivered" ? "good" : ""}`}>{DEL[o.deliveryStatus]}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -117,14 +117,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </table>
           </div>
           {/* Phone: cards */}
-          <div className="border-t-[1.5px] border-ink lg:hidden">
+          <div className="flex flex-col gap-2.5 lg:hidden">
             {rows.map(({ o, t }) => (
-              <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center justify-between gap-3 border-b border-line-soft py-3">
+              <Link key={o.id} href={`/orders/${o.id}`} className="card press flex items-center justify-between gap-3 !py-3.5">
                 <div>
                   <div className="font-semibold">{o.customer.name}</div>
                   <div className="text-[14px] text-muted">
-                    {shortDate(o.date)} · {o.kg} kg × {inr(o.rate)} · <span className={o.payStatus === "paid" ? "" : "font-semibold text-warn"}>{PAY[o.payStatus]}</span>
-                  </div>
+                    {shortDate(o.date)} · {o.kg} kg × {inr(o.rate)}</div>
+                  <span className={`badge mt-1 ${o.payStatus === "paid" ? "good" : "warn"}`}>{PAY[o.payStatus]}</span>
                 </div>
                 <div className="text-right">
                   <div className="font-bold">{inr(t.sale)}</div>

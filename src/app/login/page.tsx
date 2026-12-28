@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Icon } from "@/components/icons";
 import { login, setupOwner } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -17,13 +18,19 @@ export default async function LoginPage() {
   const s = await getSettings();
 
   return (
-    <div className="flex min-h-dvh">
-      <div className="spine w-5 shrink-0 sm:w-12" aria-hidden="true" />
-      <div className="flex flex-1 items-start px-6 pt-[14vh] sm:px-16 lg:px-28">
-      <div className="w-full max-w-[400px] pb-10">
-        <h1 className="text-[38px] font-bold leading-[1.05]">{firstRun ? "Garlic Books" : s.businessName}</h1>
-        <p className="mb-7 mt-2 text-muted">{firstRun ? "Create your owner account. You only do this once." : "Log in to open your books."}</p>
-        <div className="card !pt-5">
+    <div className="flex min-h-dvh flex-col lg:flex-row">
+      <div className="relative flex shrink-0 items-end overflow-hidden bg-side px-6 pb-8 pt-10 text-white sm:px-12 lg:w-[46%] lg:p-14">
+        <Icon name="bulb" size={520} className="absolute -right-24 -top-20 text-side-2 lg:-right-20 lg:top-[8%] lg:h-[640px] lg:w-[640px]" />
+        <div className="relative max-w-[440px]">
+          <h1 className="text-[36px] font-extrabold leading-[1.05] lg:text-[56px]">{firstRun ? "Garlic Books" : s.businessName}</h1>
+          <p className="mt-3 text-[17px] text-side-text lg:text-[19px]">Orders, garlic and cash in one place.</p>
+        </div>
+      </div>
+      <div className="flex flex-1 items-start justify-center px-4 py-8 lg:items-center">
+      <div className="w-full max-w-[420px]">
+        <h2 className="text-[24px] font-bold">{firstRun ? "Create your owner account" : "Log in to open your books"}</h2>
+        <p className="mb-5 mt-1 text-muted">{firstRun ? "You only do this once." : "The same login works on your laptop and your phone."}</p>
+        <div className="card">
           {firstRun ? (
             <ActionForm action={setupOwner} className="flex flex-col gap-4" resetOnSuccess={false}>
               <Input label="Your name" name="name" autoComplete="name" />
@@ -40,7 +47,6 @@ export default async function LoginPage() {
             </ActionForm>
           )}
         </div>
-        <p className="mt-4 text-[14px] text-muted">Same login works on your laptop and your phone.</p>
       </div>
       </div>
     </div>

@@ -18,7 +18,7 @@ export function EditCosts(p: { id: number; own: OwnCosts; usual: Record<keyof Ow
           <label htmlFor="deliveryCost" className="mb-1 block text-[14px] font-medium text-ink-2">Delivery you paid (₹, whole order)</label>
           <input id="deliveryCost" name="deliveryCost" type="number" step="0.01" min="0" inputMode="decimal" className="inp" value={delivery} onChange={(e) => setDelivery(e.target.value)} />
         </div>
-        <p className="text-[13px] text-muted">Leave a box empty for the normal cost. Type 0 if you paid nothing.</p>
+        <p className="text-[14px] text-muted">Leave a box empty for the normal cost. Type 0 if you paid nothing.</p>
         <SubmitButton>Save costs</SubmitButton>
       </ActionForm>
     </details>

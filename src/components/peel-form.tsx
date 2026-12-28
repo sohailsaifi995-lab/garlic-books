@@ -56,7 +56,7 @@ export function PeelForm(p: {
       <div>
         <label htmlFor="pl-rate" className="mb-1 block text-[14px] font-medium text-ink-2">Labour per peeled kg (₹)</label>
         <input id="pl-rate" name="labourRate" type="number" step="0.01" min="0" inputMode="decimal" className="inp" value={rate} onChange={(e) => setRate(e.target.value)} />
-        <div className="mt-1 text-[13px] text-muted">Type 0 if you don&apos;t pay for this work</div>
+        <div className="mt-1 text-[14px] text-muted">Type 0 if you don&apos;t pay for this work</div>
       </div>
       {filled && (
         <div className={`border-y border-line py-2.5 text-[15px] ${skin < 0 ? "text-loss" : ""}`}>
@@ -70,7 +70,7 @@ export function PeelForm(p: {
         </div>
       )}
       <SubmitButton>Save peeling</SubmitButton>
-      <p className="text-[13px] text-muted">Returned garlic goes back into raw stock, so you can give it again.</p>
+      <p className="text-[14px] text-muted">Returned garlic goes back into raw stock, so you can give it again.</p>
     </ActionForm>
   );
 }

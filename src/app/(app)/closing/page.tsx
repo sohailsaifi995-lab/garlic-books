@@ -52,7 +52,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
       )}
 
       {history.length > 0 && (
-        <div className="mt-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+        <div className="mt-5 grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
           <div className="card lg:col-span-2">
             <div className="mb-2 flex items-center justify-between ">
               <h2 className="text-[19px] font-bold leading-snug">Closed weeks</h2>
@@ -79,8 +79,8 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
           </div>
           <div>
             <HideableChart id="ratio" title="Peeling ratio each closing (%)" enabled={s.showGraphs} summary={trend.map((t) => `${t.label}: ${t.ratio}%`).join(" · ")}>
-              <MoneyBars data={trend} money={false} height={200} bars={[{ key: "ratio", name: "Peeling ratio %", color: "#1f3fa8" }]} />
-              <p className="mt-1 text-[13px] text-muted">If this drops, check the machine or that week&apos;s garlic.</p>
+              <MoneyBars data={trend} money={false} height={200} bars={[{ key: "ratio", name: "Peeling ratio %", color: "var(--color-c1)" }]} />
+              <p className="mt-1 text-[14px] text-muted">If this drops, check the machine or that week&apos;s garlic.</p>
             </HideableChart>
           </div>
         </div>

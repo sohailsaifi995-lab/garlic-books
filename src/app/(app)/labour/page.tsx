@@ -63,7 +63,7 @@ export default async function LabourPage({ searchParams }: { searchParams: Promi
         <Stat label="Peeled per day" value={kg(totPeeled / days)} sub={`${rows.filter((r) => r.n > 0).length} workers`} />
       </div>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <h2 className="mb-2 text-[19px] font-bold leading-snug">This week by worker</h2>
           {rows.length === 0 ? (
@@ -103,7 +103,7 @@ export default async function LabourPage({ searchParams }: { searchParams: Promi
           {noName.length > 0 && <p className="pb-3 text-[14px] text-muted">{noName.length} batch(es) this week were saved without a worker name.</p>}
         </div>
 
-        <div className="flex flex-col gap-9">
+        <div className="flex flex-col gap-4 lg:gap-5">
           <div className="card">
             <h2 className="mb-3 text-[19px] font-bold leading-snug">Add today&apos;s work</h2>
             <PeelForm action={addPeelBatch} team={team.filter((w) => w.active)} today={today} rate={s.labourPerKg} />
@@ -115,7 +115,7 @@ export default async function LabourPage({ searchParams }: { searchParams: Promi
                 <span key={w.id} className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${w.active ? "bg-ground" : "bg-ground text-muted line-through"}`}>
                   {w.name}
                   {owner && (
-                    <QuickAction action={setWorkerActive} hidden={{ id: w.id, active: w.active ? "0" : "1" }} className="text-[12px] text-muted no-underline" confirm={w.active ? `Mark ${w.name} as left?` : undefined}>
+                    <QuickAction action={setWorkerActive} hidden={{ id: w.id, active: w.active ? "0" : "1" }} className="text-[14px] text-muted no-underline" confirm={w.active ? `Mark ${w.name} as left?` : undefined}>
                       {w.active ? "×" : "undo"}
                     </QuickAction>
                   )}

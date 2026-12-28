@@ -43,11 +43,11 @@ export function Calculator({ defaults }: { defaults: Vals }) {
   const good = mg >= n("margin");
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
 
-  const box = !ok ? "border-loss" : good ? "border-ink" : "border-warn";
+  const box = !ok ? "border-loss bg-loss-soft" : good ? "border-gain bg-gain-soft" : "border-warn bg-warn-soft";
 
   return (
-    <div className="flex flex-col gap-9">
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+    <div className="flex flex-col gap-4 lg:gap-5">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-5">
         <div className="card lg:col-span-3">
           <h2 className="text-[19px] font-bold leading-snug">Your numbers</h2>
           <p className="mb-3 text-[14px] text-muted">Filled from Settings. Change anything to try ideas.</p>
@@ -63,7 +63,7 @@ export function Calculator({ defaults }: { defaults: Vals }) {
             Reset to my Settings
           </button>
         </div>
-        <div className="flex flex-col gap-9 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:gap-5 lg:col-span-2">
           <div className="card">
             <h2 className="mb-1 text-[19px] font-bold leading-snug">Going to the mandi: what it really costs</h2>
             <Row l="Raw cost per kg (tax & transport)" r={inr(raw, 2)} />
@@ -78,15 +78,15 @@ export function Calculator({ defaults }: { defaults: Vals }) {
               </div>
             </div>
           </div>
-          <div className="border-y border-ink py-3">
-            <div className="text-sm opacity-90">Highest mandi rate to keep {n("margin")}%</div>
+          <div className="dark-panel p-5">
+            <div className="text-[15px] text-side-text">Highest mandi rate to keep {n("margin")}%</div>
             <div className="text-[28px] font-bold">{maxRate > 0 ? `${inr(maxRate, 2)} per kg` : "Not possible at this price"}</div>
-            <div className="text-[14px] text-muted">Before rent and bills</div>
+            <div className="text-[14px] text-side-text">Before rent and bills</div>
           </div>
         </div>
       </div>
 
-      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-3">
         <div className="card">
           <h2 className="mb-3 text-[19px] font-bold leading-snug">I want to earn this much a month</h2>
           <label htmlFor="c-goal" className="mb-1 block text-[14px] font-medium text-ink-2">Profit I want (₹)</label>
@@ -105,8 +105,8 @@ export function Calculator({ defaults }: { defaults: Vals }) {
         </div>
         <div className="card">
           <h2 className="mb-3 text-[19px] font-bold leading-snug">Price and volume</h2>
-          <div className="border-y border-ink py-3">
-            <div className="text-sm opacity-90">To keep {n("margin")}% at {mk} kg a month, sell at</div>
+          <div className="rounded-md bg-brand-soft p-4">
+            <div className="text-[15px]">To keep {n("margin")}% at {mk} kg a month, sell at</div>
             <div className="text-[26px] font-bold">{inr(need, 2)} per kg</div>
           </div>
           <Row l="No-loss point at your price" r={ppk > 0 ? `${Math.ceil(n("fixed") / ppk)} kg a month` : "never (loss per kg)"} />
