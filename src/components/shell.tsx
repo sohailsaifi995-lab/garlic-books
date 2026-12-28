@@ -1,5 +1,6 @@
 "use client";
 
+import { LOGIN_REQUIRED } from "@/lib/access";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -102,12 +103,12 @@ export function Shell({
           </div>
         ))}
       </nav>
-      <div className="mt-auto flex items-center justify-between gap-2 pl-3 pt-2 text-[15px] text-side-text">
+      {LOGIN_REQUIRED && <div className="mt-auto flex items-center justify-between gap-2 pl-3 pt-2 text-[15px] text-side-text">
         <span className="truncate">{userName}</span>
         <form action="/logout" method="post">
           <button className="h-11 whitespace-nowrap px-3 font-semibold text-white hover:underline">Log out</button>
         </form>
-      </div>
+      </div>}
     </>
   );
 

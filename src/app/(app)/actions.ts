@@ -18,6 +18,7 @@ import {
   users,
   workers,
 } from "@/db/schema";
+import { LOGIN_REQUIRED } from "@/lib/access";
 import { requireOwner, requireUser } from "@/lib/auth";
 import { peeledCostPerKg, rawCostPerKg } from "@/lib/calc";
 import { batchPay, costFromLots } from "@/lib/costing";
@@ -550,6 +551,7 @@ export async function removeCustomerType(fd: FormData) {
 }
 
 export async function addStaff(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!LOGIN_REQUIRED) return fail("Logins are switched off.");
   await requireOwner();
   const name = str(fd.get("name"));
   const raw = str(fd.get("login")).toLowerCase();
@@ -571,6 +573,7 @@ export async function addStaff(_: ActionState, fd: FormData): Promise<ActionStat
 }
 
 export async function removeUser(fd: FormData) {
+  if (!LOGIN_REQUIRED) return;
   const me = await requireOwner();
   const id = num(fd.get("id"));
   if (id === me.id) return;
@@ -583,6 +586,7 @@ export async function removeUser(fd: FormData) {
 }
 
 export async function changePassword(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!LOGIN_REQUIRED) return fail("Logins are switched off.");
   const me = await requireUser();
   const db = await getDb();
   const [u] = await db.select().from(users).where(eq(users.id, me.id));

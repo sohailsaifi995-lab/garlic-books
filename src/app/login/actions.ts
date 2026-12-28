@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
+import { LOGIN_REQUIRED } from "@/lib/access";
 import { createSession } from "@/lib/auth";
 import { cleanPhone, str } from "@/lib/format";
 import { saveSettings } from "@/lib/settings";
@@ -17,6 +18,7 @@ function normLogin(v: string) {
 }
 
 export async function setupOwner(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!LOGIN_REQUIRED) redirect("/");
   const db = await getDb();
   const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(users);
   if (Number(n) > 0) return { ok: false, message: "An owner already exists. Please log in." };
@@ -34,6 +36,7 @@ export async function setupOwner(_: ActionState, fd: FormData): Promise<ActionSt
 }
 
 export async function login(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!LOGIN_REQUIRED) redirect("/");
   const db = await getDb();
   const loginId = normLogin(str(fd.get("login")));
   const password = str(fd.get("password"));

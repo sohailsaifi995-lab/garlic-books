@@ -1,6 +1,7 @@
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
+import { LOGIN_REQUIRED } from "@/lib/access";
 import { requireOwner } from "@/lib/auth";
 import { inr } from "@/lib/format";
 import { driveConfigured } from "@/lib/google";
@@ -186,7 +187,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           )}
         </div>
 
-        <Section title="People who use the app">
+        {LOGIN_REQUIRED && <Section title="People who use the app">
           {people.map((u) => (
             <div key={u.id} className="flex min-h-[54px] items-center justify-between gap-3 border-t border-line-soft first:border-t-0">
               <div>
@@ -219,10 +220,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <SubmitButton>Change password</SubmitButton>
             </ActionForm>
           </details>
-        </Section>
+        </Section>}
 
         <Section title="Start fresh">
-          <p className="text-[15px] text-muted">Deletes every customer, order, payment, purchase, peeling entry, worker, closing, expense, mandi rate and cash entry. Your logins and settings stay.</p>
+          <p className="text-[15px] text-muted">Deletes every customer, order, payment, purchase, peeling entry, worker, closing, expense, mandi rate and cash entry. Your settings stay.</p>
           <a href="/api/backup/download" className="mt-3 inline-flex h-11 items-center font-semibold text-brand hover:underline">Download an Excel backup first</a>
           <details className="mt-1 border-t border-line-soft pt-3">
             <summary className="cursor-pointer font-semibold text-loss hover:underline">Delete all entries</summary>

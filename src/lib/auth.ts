@@ -5,6 +5,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
+import { LOGIN_REQUIRED } from "./access";
 import { getSettings, saveSettings } from "./settings";
 
 export const SESSION_COOKIE = "gb_session";
@@ -51,6 +52,7 @@ export async function destroySession() {
 }
 
 export async function getUser(): Promise<SessionUser | null> {
+  if (!LOGIN_REQUIRED) return { id: 0, name: "Owner", role: "owner" };
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
