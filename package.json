@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --conditions=react-server --test tests/costing.test.ts tests/closing.test.ts tests/reset.test.ts",
+    "test": "tsx --conditions=react-server --test tests/costing.test.ts tests/closing.test.ts tests/reset.test.ts tests/rounds.test.ts",
     "demo:seed": "tsx --conditions=react-server scripts/seed-demo.ts"
   },
   "dependencies": {

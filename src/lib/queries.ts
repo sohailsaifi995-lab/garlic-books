@@ -61,7 +61,9 @@ export async function stockLots(s: AppSettings, to = "9999-12-31") {
     peeled = one(added("peeled"), added("peeled") * peeledCostPerKg(rate, s.lossPct));
     labour = added("peeled") * s.labourPerKg;
   }
-  return { last: last ?? null, raw, bought, peeled, labour, removed: (kind: string) => -adj.filter((a) => a.kind === kind && a.kg < 0).reduce((x, a) => x + a.kg, 0) };
+  // Until garlic is weighed, each purchase keeps the loss you typed for it.
+  const typedKeep = buys.map((p) => 1 - p.wastagePct / 100);
+  return { last: last ?? null, raw, typedKeep, bought, peeled, labour, removed: (kind: string) => -adj.filter((a) => a.kind === kind && a.kg < 0).reduce((x, a) => x + a.kg, 0) };
 }
 
 /**
@@ -76,13 +78,14 @@ export async function currentCosts(s: AppSettings) {
   const useReal = recent.returned > 0; // old entries never recorded returned garlic
   const lossPct = closed && closed.peeledKg > 0 ? closed.lossPct : ((useReal ? recent.lossPct : null) ?? s.lossPct);
   const ratioPct = closed && closed.ratioPct > 0 ? closed.ratioPct : ((useReal ? recent.ratioPct : null) ?? s.peelRatioPct);
+  const lossIsReal = !!(closed && closed.peeledKg > 0) || (useReal && recent.lossPct !== null);
   const keep = 1 - lossPct / 100;
-  const all = [...stock.peeled, ...peeledEq([...stock.raw, ...stock.bought], keep)];
+  const all = [...stock.peeled, ...peeledEq(stock.raw, keep), ...stock.bought.map((l, i) => ({ ...l, kg: l.kg * (lossIsReal ? keep : stock.typedKeep[i]) }))].filter((l) => l.kg > 0);
   const [sold] = await db.select({ kg: sql<number>`coalesce(sum(${orders.kg}),0)` }).from(orders).where(gt(orders.date, closed?.toDate ?? "0001-01-01"));
   const [, lots] = takeLots(all, Number(sold.kg) + stock.removed("peeled") + stock.removed("raw") * keep);
   const [lastBuy] = await db.select().from(purchases).orderBy(desc(purchases.date), desc(purchases.id)).limit(1);
   // Nothing left: use the newest purchase.
-  const priced = lots.length ? lots : lastBuy ? [{ label: "Last purchase", kg: 0.001, value: 0.001 * peeledCostPerKg(lastBuy.rawCostPerKg, lossPct) }] : [];
+  const priced = lots.length ? lots : lastBuy ? [{ label: "Last purchase", kg: 0.001, value: 0.001 * peeledCostPerKg(lastBuy.rawCostPerKg, lossIsReal ? lossPct : lastBuy.wastagePct) }] : [];
   const garlic = costFromLots(priced, 1);
   const labour = closed && closed.labourPerKg > 0 ? closed.labourPerKg : s.labourPerKg;
   const packing = packingCost(s);
@@ -93,6 +96,7 @@ export async function currentCosts(s: AppSettings) {
     total: garlic + packing + labour,
     lots: priced,
     lossPct,
+    lossIsReal,
     ratioPct,
     closedTo: closed?.toDate ?? null,
     hasPurchase: !!lastBuy,
