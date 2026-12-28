@@ -7,6 +7,29 @@ Built with Next.js 16, Postgres (Drizzle ORM), Tailwind CSS. Hosted on Vercel.
 
 ---
 
+## Try the demo on this computer
+
+1. `npm run demo:seed` fills an empty local database with made-up data. It stops if there is any data already.
+2. `npm run dev`, then open http://localhost:3000. The demo login is at the top of `scripts/seed-demo.ts`.
+3. To start again, stop the app, delete the `.data` folder and run step 1.
+
+`npm test` checks the cost formulas and the weekly closing.
+
+## How cost is worked out
+
+- Garlic that comes back unpeeled is **not** a loss. It goes back into raw stock and is peeled again.
+- Garlic used = unpeeled at start + bought − unpeeled left.
+- Garlic cost per kg = cost of garlic used ÷ peeled kg.
+- Labour is paid on **peeled** kg only, never on raw. Labour per kg = labour paid in the week or month ÷ peeled kg.
+- Any cost can be typed for a single order (0 is allowed). That order keeps it, and the other orders share the rest.
+- Peeling ratio = peeled ÷ given. Real loss = garlic used − peeled.
+- New orders use the cost of the oldest garlic still in stock and say "estimate". **Weekly closing** makes them final and locks the week.
+- Delivery is free for the customer. Each order carries the delivery cost you pay (usual amount in Settings, change it on any order).
+- Garlic is costed stock by stock: the oldest purchase is used first, and a new purchase's rate starts only when the older garlic is finished. Closed weeks never change.
+- Cash flow = money you put in + money collected − garlic, labour, packing, delivery, expenses and money you took out.
+
+---
+
 ## Put it on Vercel (about 15 minutes, once)
 
 ### 1. Upload the code to GitHub

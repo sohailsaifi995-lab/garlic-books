@@ -1,102 +1,251 @@
 @import "tailwindcss";
+@import "@fontsource-variable/anek-latin/wdth.css";
 
+/*
+  A trader's ledger: white paper, black print, thin rules.
+  Pen blue = something you type or press. Red = money lost or missing. Nothing else gets a colour.
+*/
 @theme {
-  --color-brand: #1f5a3d;
-  --color-brand-dark: #163f2b;
-  --color-brand-mid: #2e7d52;
-  --color-brand-soft: #e6f2ea;
-  --color-brand-light: #a9cdb7;
-  --color-ground: #f6f4ee;
-  --color-line: #e7e3d8;
-  --color-line-soft: #f0ede5;
-  --color-ink: #1a1f1c;
-  --color-ink-2: #3d4540;
-  --color-muted: #5b635e;
-  --color-gain: #1f7a4a;
-  --color-loss: #b42318;
-  --color-loss-soft: #fdecea;
-  --color-warn: #9a5b00;
-  --color-warn-soft: #fff6d8;
-  --color-amber: #e2b01c;
-  --color-gold: #f5c542;
-  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-brand: #1f3fa8; /* pen blue */
+  --color-brand-dark: #162f82;
+  --color-brand-mid: #1f3fa8;
+  --color-brand-soft: #eef2fb;
+  --color-cover: #7a1e20; /* the red cloth cover of a khata */
+  --color-ground: #f4f5f6;
+  --color-line: #d3d7dc;
+  --color-line-soft: #e5e8eb;
+  --color-line-strong: #9aa1aa;
+  --color-ink: #14171b;
+  --color-ink-2: #343a42;
+  --color-muted: #596069;
+  --color-gain: #14683f;
+  --color-loss: #c0271d;
+  --color-loss-soft: #fdf0ee;
+  --color-warn: #8a4b00;
+  --color-warn-soft: #fbf4e6;
+  --font-sans: "Anek Latin Variable", "Noto Sans", sans-serif;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 580;
+  --font-weight-bold: 640;
+  --font-weight-extrabold: 640;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 3px;
 }
 
 html,
 body {
-  background: var(--color-ground);
+  background: #fff;
   color: var(--color-ink);
 }
+body {
+  font-size: 16px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+h1 {
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+}
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
 
-/* Yellow = you type here */
+/* Cloth cover with the white binding thread */
+.spine {
+  background: repeating-linear-gradient(#fff 0 9px, transparent 9px 16px) 6px 0 / 1.5px 100% no-repeat var(--color-cover);
+}
+
+/* Wide tables scroll inside their own column, never the whole page */
+.grid > * {
+  min-width: 0;
+}
+[id] {
+  scroll-margin-top: 64px;
+}
+
+/* You write here: blue ink */
 .inp {
   width: 100%;
-  height: 46px;
-  border: 1.5px solid var(--color-amber);
-  background: var(--color-warn-soft);
-  border-radius: 10px;
-  padding: 0 12px;
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--color-ink);
+  height: 44px;
+  border: 1px solid var(--color-line-strong);
+  background: #fff;
+  border-radius: 3px;
+  padding: 0 11px;
+  font-weight: 560;
+  font-size: 17px;
+  color: var(--color-brand);
+}
+.inp::placeholder {
+  color: #7d848d;
+  font-weight: 400;
+}
+.inp:hover {
+  border-color: var(--color-ink-2);
 }
 .inp:focus {
   outline: 2px solid var(--color-brand);
-  outline-offset: 1px;
+  outline-offset: -1px;
+  border-color: var(--color-brand);
 }
 textarea.inp {
   height: auto;
-  padding: 10px 12px;
+  padding: 10px 11px;
 }
 select.inp {
   appearance: auto;
 }
 
+/* A section of the page: a printed rule on top, no box */
 .card {
-  background: #fff;
-  border: 1px solid var(--color-line);
-  border-radius: 16px;
-  padding: 18px;
+  border-top: 1.5px solid var(--color-ink);
+  padding-top: 12px;
   min-width: 0;
+}
+/* A slip of paper: bills, the order total */
+.slip {
+  border: 1px solid var(--color-line-strong);
+  border-top: 4px solid var(--color-ink);
+  background: #fff;
+  padding: 18px 20px 20px;
+  min-width: 0;
+}
+
+/* Key figures in one ruled strip */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1.5px solid var(--color-ink);
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 36px;
+}
+.figures > * {
+  padding: 12px 14px 14px 0;
+  min-width: 0;
+}
+.figures > :nth-child(even) {
+  border-left: 1px solid var(--color-line);
+  padding-left: 14px;
+}
+.figures > :nth-child(n + 3) {
+  border-top: 1px solid var(--color-line);
+}
+@media (min-width: 1024px) {
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .figures > * {
+    padding: 14px 20px 18px 0;
+  }
+  .figures > * + * {
+    border-left: 1px solid var(--color-line);
+    border-top: 0 !important;
+    padding-left: 20px;
+  }
 }
 
 .tbl {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 14px;
+  border-collapse: collapse;
+  font-size: 15px;
 }
 .tbl th {
   text-align: left;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--color-muted);
-  padding: 10px 12px;
-  background: #faf8f3;
-  border-bottom: 1px solid var(--color-line);
+  padding: 6px 14px 6px 0;
+  border-bottom: 1px solid var(--color-line-strong);
   white-space: nowrap;
 }
 .tbl td {
-  padding: 11px 12px;
+  padding: 9px 14px 9px 0;
   border-bottom: 1px solid var(--color-line-soft);
   vertical-align: middle;
 }
-.tbl tbody tr:last-child td {
-  border-bottom: 0;
+.tbl th:last-child,
+.tbl td:last-child {
+  padding-right: 0;
+}
+.tbl tbody tr:hover td {
+  background: var(--color-ground);
 }
 .tbl .r {
   text-align: right;
+}
+.tbl .r + :not(.r) {
+  padding-left: 12px;
+}
+
+/* A statement: label left, amount right. The total is ruled off like in a book. */
+.sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 0;
+}
+.sum + .sum {
+  border-top: 1px solid var(--color-line-soft);
+}
+.sum.total {
+  border-top: 1px solid var(--color-ink);
+  border-bottom: 3px double var(--color-ink);
+  font-weight: 640;
+  font-size: 18px;
+}
+.sum.total + .sum {
+  border-top: 0;
+}
+
+/* Pick one of a few */
+.pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+.pick > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--color-line-strong);
+  margin-left: -1px;
+  margin-top: -1px;
+  font-size: 15px;
+  font-weight: 500;
+  background: #fff;
+  white-space: nowrap;
+}
+.pick > *:hover {
+  background: var(--color-brand-soft);
+}
+.pick > [aria-pressed="true"],
+.pick > [aria-current] {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  .inp {
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+  }
 }
 
 @media print {
   .no-print {
     display: none !important;
   }
-  body {
-    background: #fff;
-  }
   .print-sheet {
-    box-shadow: none !important;
     border: 0 !important;
+    padding: 0 !important;
   }
 }

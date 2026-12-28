@@ -3,7 +3,9 @@ import ExcelJS from "exceljs";
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
+  closings,
   customers,
+  cashEntries,
   expenses,
   mandiRates,
   orders,
@@ -60,6 +62,8 @@ export async function buildBackup(): Promise<{ buffer: Buffer; fileName: string 
   const team = await db.select().from(workers).orderBy(asc(workers.name));
   const teamById = new Map(team.map((w) => [w.id, w.name]));
   const batchRows = await db.select().from(peelBatches).orderBy(asc(peelBatches.date));
+  const closingRows = await db.select().from(closings).orderBy(asc(closings.toDate));
+  const cashRows = await db.select().from(cashEntries).orderBy(asc(cashEntries.date));
   const expRows = await db.select().from(expenses).orderBy(asc(expenses.date));
   const rateRows = await db.select().from(mandiRates).orderBy(asc(mandiRates.date));
   const adjRows = await db.select().from(stockAdjustments).orderBy(asc(stockAdjustments.date));
@@ -219,9 +223,10 @@ export async function buildBackup(): Promise<{ buffer: Buffer; fileName: string 
     [
       { header: "Date", key: "date" },
       { header: "Worker", key: "worker", width: 18 },
-      { header: "Raw kg", key: "rawKg", num: true },
+      { header: "Given kg", key: "rawKg", num: true },
       { header: "Peeled kg", key: "peeledKg", num: true },
-      { header: "Wastage %", key: "wastage", num: true, width: 11 },
+      { header: "Returned kg", key: "returnedKg", num: true, width: 12 },
+      { header: "Ratio %", key: "ratio", num: true, width: 11 },
       { header: "Rate per kg", key: "labourRate", money: true },
       { header: "Pay", key: "pay", money: true },
       { header: "Paid", key: "paid", width: 8 },
@@ -231,11 +236,33 @@ export async function buildBackup(): Promise<{ buffer: Buffer; fileName: string 
       worker: b.workerId ? teamById.get(b.workerId) ?? "" : "",
       rawKg: b.rawKg,
       peeledKg: b.peeledKg,
-      wastage: b.rawKg ? Math.round((1 - b.peeledKg / b.rawKg) * 1000) / 10 : "",
+      returnedKg: b.returnedKg,
+      ratio: b.rawKg ? Math.round((b.peeledKg / b.rawKg) * 1000) / 10 : "",
       labourRate: b.labourRate,
-      pay: b.peeledKg * b.labourRate,
+      pay: b.pay,
       paid: b.paid ? "Yes" : "No",
     })),
+  );
+
+  addSheet(
+    wb,
+    "Weekly closings",
+    [
+      { header: "From", key: "fromDate" },
+      { header: "To", key: "toDate" },
+      { header: "Given kg", key: "givenKg", num: true },
+      { header: "Peeled kg", key: "peeledKg", num: true },
+      { header: "Garlic used kg", key: "rawUsedKg", num: true, width: 15 },
+      { header: "Ratio %", key: "ratioPct", num: true },
+      { header: "Real loss %", key: "lossPct", num: true, width: 12 },
+      { header: "Garlic per kg", key: "garlicPerKg", money: true, width: 14 },
+      { header: "Labour per kg", key: "labourPerKg", money: true, width: 14 },
+      { header: "Labour paid", key: "labourPaid", money: true, width: 13 },
+      { header: "Spoiled kg", key: "spoiledKg", num: true },
+      { header: "Unpeeled left kg", key: "closingRawKg", num: true, width: 16 },
+      { header: "Peeled left kg", key: "closingPeeledKg", num: true, width: 15 },
+    ],
+    closingRows,
   );
 
   addSheet(
@@ -249,6 +276,18 @@ export async function buildBackup(): Promise<{ buffer: Buffer; fileName: string 
       { header: "Repeats monthly", key: "recurring", width: 16 },
     ],
     expRows.map((e) => ({ ...e, recurring: e.recurring || e.recurringSourceId ? "Yes" : "No" })),
+  );
+
+  addSheet(
+    wb,
+    "Money in and out",
+    [
+      { header: "Date", key: "date" },
+      { header: "In or out", key: "kind", width: 14 },
+      { header: "Amount", key: "amount", money: true },
+      { header: "Note", key: "note", width: 28 },
+    ],
+    cashRows.map((c) => ({ ...c, kind: c.kind === "in" ? "Put in" : "Taken out" })),
   );
 
   addSheet(

@@ -4,19 +4,24 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { createOrder, lookupCustomer } from "../../actions";
 import { SubmitButton } from "@/components/action-form";
+import { costFromLots, lowestPrice, takeLots, type Lot } from "@/lib/costing";
 import { inr } from "@/lib/format";
 import { shortDate } from "@/lib/dates";
+
+import { CostFields, type OwnCosts } from "../cost-fields";
 
 type Found = Awaited<ReturnType<typeof lookupCustomer>>;
 
 export function OrderForm(props: {
   types: string[];
-  garlicCost: number;
+  lots: Lot[];
   packing: number;
   labour: number;
   peeledStock: number;
   usualPrice: number;
   deliveryCost: number;
+  marginPct: number;
+  closedTo: string | null;
   creditLimit: number;
   today: string;
   tomorrow: string;
@@ -35,8 +40,8 @@ export function OrderForm(props: {
   const [type, setType] = useState(props.types[0] ?? "Home");
   const [kgVal, setKg] = useState("");
   const [rate, setRate] = useState(String(props.usualPrice));
-  const [deliveryCost, setDeliveryCost] = useState(String(props.deliveryCost));
-  const [deliveryCharge, setDeliveryCharge] = useState("0");
+  const [delivery, setDelivery] = useState(String(props.deliveryCost));
+  const [own, setOwn] = useState<OwnCosts>({ garlicCost: "", labourCost: "", packingCost: "" });
   const [pay, setPay] = useState("paid");
   const [paidAmt, setPaidAmt] = useState("");
   const kgRef = useRef<HTMLInputElement>(null);
@@ -61,25 +66,26 @@ export function OrderForm(props: {
 
   const k = parseFloat(kgVal) || 0;
   const r = parseFloat(rate) || 0;
-  const dCost = parseFloat(deliveryCost) || 0;
-  const dCharge = parseFloat(deliveryCharge) || 0;
-  const costPerKg = props.garlicCost + props.packing + props.labour;
-  const sale = k * r + dCharge;
+  const dCost = parseFloat(delivery) || 0;
+  const [from] = takeLots(props.lots, k);
+  const usual = { garlicCost: costFromLots(props.lots, k), labourCost: props.labour, packingCost: props.packing };
+  const cost = (key: keyof OwnCosts) => (own[key] === "" ? usual[key] : parseFloat(own[key]) || 0);
+  const costPerKg = cost("garlicCost") + cost("labourCost") + cost("packingCost");
+  const sale = k * r;
   const garlic = k * costPerKg;
   const profit = sale - garlic - dCost;
-  const minRate = k > 0 ? (garlic + dCost - dCharge) / k : costPerKg;
+  const price = (marginPct: number) => lowestPrice({ costPerKg, kg: k, delivery: dCost, charged: 0, marginPct });
+  const minRate = price(0);
+  const goodRate = price(props.marginPct);
   const after = props.peeledStock - k;
 
-  const chip = (on: boolean) =>
-    `h-10 rounded-full border px-4 text-sm font-medium ${on ? "border-brand bg-brand text-white" : "border-[#d9d4c7] bg-white"}`;
-
   return (
-    <form action={action} className="grid items-start gap-4 lg:grid-cols-3">
+    <form action={action} className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
       <div className="card flex flex-col gap-4 lg:col-span-2">
-        <h2 className="text-lg font-bold">Customer</h2>
+        <h2 className="text-[19px] font-bold">Customer</h2>
         <div className="grid gap-3.5 sm:grid-cols-3">
           <div>
-            <label htmlFor="phone" className="mb-1.5 block text-[13px] font-medium text-muted">Phone number</label>
+            <label htmlFor="phone" className="mb-1 block text-[14px] font-medium text-ink-2">Phone number</label>
             <input
               id="phone"
               name="phone"
@@ -94,17 +100,17 @@ export function OrderForm(props: {
             />
           </div>
           <div>
-            <label htmlFor="name" className="mb-1.5 block text-[13px] font-medium text-muted">Name</label>
+            <label htmlFor="name" className="mb-1 block text-[14px] font-medium text-ink-2">Name</label>
             <input id="name" name="name" className="inp" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
           <div>
-            <label htmlFor="altPhone" className="mb-1.5 block text-[13px] font-medium text-muted">Other phone (optional)</label>
+            <label htmlFor="altPhone" className="mb-1 block text-[14px] font-medium text-ink-2">Other phone (optional)</label>
             <input id="altPhone" name="altPhone" type="tel" className="inp" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} />
           </div>
         </div>
         {digits.length === 10 && checked === digits && (
           found ? (
-            <div className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-sm text-[#173f2a]">
+            <div className="border-l-[3px] border-ink pl-3 text-[15px]">
               <b>Old customer found.</b> Details filled in. {found.orderCount} order{found.orderCount === 1 ? "" : "s"} so far
               {found.last ? `, last on ${shortDate(found.last.date)} (${found.last.kg} kg at ${inr(found.last.rate)})` : ""}.{" "}
               <Link href={`/customers/${found.id}`} className="font-semibold underline">Past orders</Link>
@@ -115,28 +121,28 @@ export function OrderForm(props: {
               )}
             </div>
           ) : (
-            <div className="rounded-xl bg-[#eef0ec] px-3.5 py-2.5 text-sm">New customer. Fill name and address once; next time it fills by itself.</div>
+            <div className="border-l-[3px] border-line-strong pl-3 text-[15px]">New customer. Fill name and address once; next time it fills by itself.</div>
           )
         )}
         <div>
-          <label htmlFor="address" className="mb-1.5 block text-[13px] font-medium text-muted">Address</label>
+          <label htmlFor="address" className="mb-1 block text-[14px] font-medium text-ink-2">Address</label>
           <input id="address" name="address" className="inp" value={address} onChange={(e) => setAddress(e.target.value)} />
         </div>
         <div>
-          <span className="mb-1.5 block text-[13px] font-medium text-muted">Customer type</span>
+          <span className="mb-1 block text-[14px] font-medium text-ink-2">Customer type</span>
           <input type="hidden" name="type" value={type} />
-          <div className="flex flex-wrap gap-2">
+          <div className="pick">
             {props.types.map((t) => (
-              <button type="button" key={t} className={chip(type === t)} onClick={() => setType(t)} aria-pressed={type === t}>{t}</button>
+              <button type="button" key={t} onClick={() => setType(t)} aria-pressed={type === t}>{t}</button>
             ))}
           </div>
         </div>
         {found?.last && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#b9b3a3] px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-3 border-y border-line py-2.5">
             <div className="text-sm"><div className="text-muted">Last time</div><b>{found.last.kg} kg at {inr(found.last.rate)}</b></div>
             <button
               type="button"
-              className="h-10 rounded-full border border-brand px-4 text-sm font-semibold text-brand"
+              className="h-10 rounded-md border border-brand px-4 text-sm font-semibold text-brand"
               onClick={() => { setKg(String(found.last!.kg)); setRate(String(found.last!.rate)); }}
             >
               Repeat this
@@ -144,75 +150,84 @@ export function OrderForm(props: {
           </div>
         )}
 
-        <h2 className="mt-2 border-t border-line-soft pt-4 text-lg font-bold">Order</h2>
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <h2 className="mt-2 border-t border-line pt-4 text-[19px] font-bold">Order</h2>
+        <div className="grid grid-cols-2 items-end gap-3.5 sm:grid-cols-3">
           <div>
-            <label htmlFor="kg" className="mb-1.5 block text-[13px] font-medium text-muted">Peeled garlic (kg)</label>
+            <label htmlFor="kg" className="mb-1 block text-[14px] font-medium text-ink-2">Peeled garlic (kg)</label>
             <input ref={kgRef} id="kg" name="kg" type="number" step="0.01" min="0" inputMode="decimal" className="inp" value={kgVal} onChange={(e) => setKg(e.target.value)} required />
           </div>
           <div>
-            <label htmlFor="rate" className="mb-1.5 block text-[13px] font-medium text-muted">Rate per kg (₹)</label>
+            <label htmlFor="rate" className="mb-1 block text-[14px] font-medium text-ink-2">Rate per kg (₹)</label>
             <input id="rate" name="rate" type="number" step="0.01" min="0" inputMode="decimal" className="inp" value={rate} onChange={(e) => setRate(e.target.value)} required />
           </div>
           <div>
-            <label htmlFor="deliveryCost" className="mb-1.5 block text-[13px] font-medium text-muted">Your delivery cost (₹)</label>
-            <input id="deliveryCost" name="deliveryCost" type="number" step="1" min="0" inputMode="decimal" className="inp" value={deliveryCost} onChange={(e) => setDeliveryCost(e.target.value)} />
+            <label htmlFor="deliveryCost" className="mb-1 block text-[14px] font-medium text-ink-2">Delivery cost (₹)</label>
+            <input id="deliveryCost" name="deliveryCost" type="number" step="1" min="0" inputMode="decimal" className="inp" value={delivery} onChange={(e) => setDelivery(e.target.value)} required />
           </div>
           <div>
-            <label htmlFor="deliveryCharge" className="mb-1.5 block text-[13px] font-medium text-muted">Delivery charged (₹)</label>
-            <input id="deliveryCharge" name="deliveryCharge" type="number" step="1" min="0" inputMode="decimal" className="inp" value={deliveryCharge} onChange={(e) => setDeliveryCharge(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="date" className="mb-1.5 block text-[13px] font-medium text-muted">Order date</label>
+            <label htmlFor="date" className="mb-1 block text-[14px] font-medium text-ink-2">Order date</label>
             <input id="date" name="date" type="date" className="inp" defaultValue={props.today} />
           </div>
           <div>
-            <label htmlFor="deliveryDate" className="mb-1.5 block text-[13px] font-medium text-muted">Delivery date</label>
+            <label htmlFor="deliveryDate" className="mb-1 block text-[14px] font-medium text-ink-2">Delivery date</label>
             <input id="deliveryDate" name="deliveryDate" type="date" className="inp" defaultValue={props.tomorrow} />
           </div>
         </div>
-        <p className="-mt-1 text-xs text-muted">Your delivery cost (petrol, auto, delivery boy) comes out of your profit.</p>
+        <p className="-mt-1 text-[14px] text-muted">Delivery is free for the customer. You pay this, so it is taken from your profit.</p>
+        {props.showProfit && (
+          <details>
+            <summary className="cursor-pointer text-[15px] font-medium text-brand">Different cost for this order?</summary>
+            <p className="my-2 text-[14px] text-muted">Leave a box empty for the normal cost. Type 0 if you paid nothing.</p>
+            <CostFields value={own} usual={usual} onChange={setOwn} />
+          </details>
+        )}
         <div>
-          <span className="mb-1.5 block text-[13px] font-medium text-muted">Payment</span>
+          <span className="mb-1 block text-[14px] font-medium text-ink-2">Payment</span>
           <input type="hidden" name="payStatus" value={pay} />
-          <div className="flex flex-wrap items-center gap-2">
-            {[["paid", "Paid"], ["later", "Pay later"], ["part", "Part paid"]].map(([v, l]) => (
-              <button type="button" key={v} className={chip(pay === v)} onClick={() => setPay(v)} aria-pressed={pay === v}>{l}</button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="pick">{[["paid", "Paid"], ["later", "Pay later"], ["part", "Part paid"]].map(([v, l]) => (
+              <button type="button" key={v} onClick={() => setPay(v)} aria-pressed={pay === v}>{l}</button>
+            ))}</div>
             {pay === "part" && (
               <input name="amountPaid" aria-label="Amount paid now" type="number" min="0" inputMode="decimal" className="inp !w-40" placeholder="Paid now ₹" value={paidAmt} onChange={(e) => setPaidAmt(e.target.value)} />
             )}
           </div>
         </div>
         <div>
-          <label htmlFor="notes" className="mb-1.5 block text-[13px] font-medium text-muted">Note (optional)</label>
+          <label htmlFor="notes" className="mb-1 block text-[14px] font-medium text-ink-2">Note (optional)</label>
           <input id="notes" name="notes" className="inp" placeholder="e.g. deliver before 10 am" />
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 lg:sticky lg:top-6">
-        <div className="card">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-9">
+        <div className="slip">
           <h2 className="mb-2 text-lg font-bold">This order</h2>
           <Row label={`Customer pays${k ? ` (${k} × ${inr(r)})` : ""}`} value={<b>{inr(sale)}</b>} />
           {props.showProfit && (
             <>
-              <Row label={`Garlic cost (${k || 0} × ${inr(costPerKg, 2)})`} value={`− ${inr(garlic)}`} muted />
-              <Row label="Your delivery cost" value={`− ${inr(dCost)}`} muted />
-              <div className="mt-1.5 flex items-center justify-between border-t border-line pt-3">
+              <Row label={`Garlic (${inr(cost("garlicCost"), 2)}/kg)`} value={`− ${inr(k * cost("garlicCost"))}`} muted />
+              <Row label={`Labour (${inr(cost("labourCost"), 2)}/kg)`} value={`− ${inr(k * cost("labourCost"))}`} muted />
+              <Row label={`Packing (${inr(cost("packingCost"), 2)}/kg)`} value={`− ${inr(k * cost("packingCost"))}`} muted />
+              <Row label="Delivery, paid by you" value={`− ${inr(dCost)}`} muted />
+              <div className="sum total mt-1.5">
                 <b>Your profit</b>
-                <span className={`text-[28px] font-extrabold ${profit < 0 ? "text-loss" : "text-gain"}`}>{inr(profit)}</span>
+                <span className={`text-[28px] font-bold leading-none ${profit < 0 ? "text-loss" : ""}`}>{inr(profit)}</span>
               </div>
-              {k > 0 && <div className="text-right text-[13px] text-muted">{inr(profit / k, 2)} per kg</div>}
+              {k > 0 && <div className="text-right text-[14px] text-muted">{inr(profit / k, 2)} per kg</div>}
               {k > 0 && r > 0 && r < minRate && (
-                <div className="mt-3 rounded-lg bg-loss-soft px-3 py-2 text-sm text-[#7a1a12]">
+                <div className="mt-3 text-[15px] text-loss">
                   You lose money at this rate. Go above <b>{inr(Math.ceil(minRate))} per kg</b>.
                 </div>
               )}
               {k > 0 && r >= minRate && (
-                <div className="mt-3 rounded-lg bg-[#faf8f3] px-3 py-2 text-sm text-ink-2">Lowest safe rate: {inr(Math.ceil(minRate))} per kg</div>
+                <div className="mt-3 text-[15px] text-ink-2">No-loss rate {inr(Math.ceil(minRate))} · for {props.marginPct}% margin {inr(Math.ceil(goodRate))}</div>
               )}
+              {k > 0 && from.length > 0 && own.garlicCost === "" && (
+                <p className="mt-3 text-[14px] text-muted">Garlic from: {from.map((l) => `${l.label}, ${Math.round(l.kg * 10) / 10} kg at ${inr(l.value / l.kg)}`).join(" + ")}</p>
+              )}
+              <p className="mt-2 text-[13px] text-muted">Cost is an estimate{props.closedTo ? ` from the week closed on ${shortDate(props.closedTo)}` : ""}. Weekly closing makes it final.</p>
               {!props.hasPurchase && (
-                <div className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-sm">Add a garlic purchase first so the app knows your garlic cost.</div>
+                <div className="mt-3 rounded-lg border-l-[3px] border-warn pl-3 text-sm">Add a garlic purchase first so the app knows your garlic cost.</div>
               )}
             </>
           )}
@@ -222,7 +237,7 @@ export function OrderForm(props: {
             <SubmitButton>Save order</SubmitButton>
           </div>
           {state?.message && <p role="alert" className="mt-2 text-sm font-semibold text-loss">{state.message}</p>}
-          <p className="mt-2 text-center text-xs text-muted">After saving you get the bill with a WhatsApp button.</p>
+          <p className="mt-2 text-center text-[13px] text-muted">After saving you get the bill with a WhatsApp button.</p>
         </div>
       </div>
     </form>
@@ -233,7 +248,7 @@ function Row({ label, value, muted }: { label: string; value: React.ReactNode; m
   return (
     <div className={`flex justify-between gap-3 py-1.5 text-[15px] ${muted ? "text-muted" : ""}`}>
       <span>{label}</span>
-      <span className="text-right">{value}</span>
+      <span className="whitespace-nowrap text-right">{value}</span>
     </div>
   );
 }

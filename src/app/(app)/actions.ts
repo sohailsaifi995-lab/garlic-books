@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
+  cashEntries,
   customers,
   expenses,
   mandiRates,
@@ -19,6 +20,8 @@ import {
 } from "@/db/schema";
 import { requireOwner, requireUser } from "@/lib/auth";
 import { peeledCostPerKg, rawCostPerKg } from "@/lib/calc";
+import { batchPay, costFromLots } from "@/lib/costing";
+import { closeBooks, lockedMessage, undoLastClosing } from "@/lib/closing";
 import { isDate, todayIST } from "@/lib/dates";
 import { cleanPhone, num, round2, str } from "@/lib/format";
 import { currentCosts, customerStats, nextBillNo } from "@/lib/queries";
@@ -58,7 +61,7 @@ export async function lookupCustomer(phoneRaw: string) {
 }
 
 export async function createOrder(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const db = await getDb();
   const s = await getSettings();
   const phone = cleanPhone(str(fd.get("phone")));
@@ -69,6 +72,9 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
   if (!name) return fail("Please enter the customer's name.");
   if (kgVal <= 0) return fail("Please enter how many kg.");
   if (rate <= 0) return fail("Please enter the rate per kg.");
+  const date = dateOr(fd.get("date"));
+  const locked = await lockedMessage(date);
+  if (locked) return fail(locked);
 
   const type = str(fd.get("type")) || s.customerTypes[0] || "Home";
   const details = {
@@ -85,11 +91,14 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
   }
 
   const costs = await currentCosts(s);
-  const deliveryCharge = num(fd.get("deliveryCharge"));
-  const total = kgVal * rate + deliveryCharge;
+  const total = kgVal * rate; // delivery is free for the customer
   const payStatus = ["paid", "later", "part"].includes(str(fd.get("payStatus"))) ? str(fd.get("payStatus")) : "paid";
   const amountPaid = payStatus === "paid" ? total : payStatus === "later" ? 0 : Math.min(total, num(fd.get("amountPaid")));
-  const date = dateOr(fd.get("date"));
+  const b2b = s.b2bTypes.includes(type);
+  // Only the owner sees costs, so only the owner can set them.
+  const own = (key: string) => (user.role === "owner" ? ownCost(fd, key) : null);
+  const ownGarlic = own("garlicCost");
+  const ownLabour = own("labourCost");
   const [o] = await db
     .insert(orders)
     .values({
@@ -98,11 +107,14 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
       date,
       kg: kgVal,
       rate,
-      deliveryCharge,
-      deliveryCost: num(fd.get("deliveryCost")),
-      garlicCostPerKg: round2(costs.garlic),
-      packingPerKg: round2(costs.packing),
-      labourPerKg: round2(costs.labour),
+      b2b,
+      costStatus: "estimate",
+      deliveryCost: ownCost(fd, "deliveryCost") ?? s.deliveryCostPerOrder,
+      garlicCostPerKg: round2(ownGarlic ?? costFromLots(costs.lots, kgVal)),
+      packingPerKg: round2(own("packingCost") ?? costs.packing),
+      labourPerKg: round2(ownLabour ?? costs.labour),
+      garlicFixed: ownGarlic !== null,
+      labourFixed: ownLabour !== null,
       payStatus,
       amountPaid,
       deliveryDate: dateOr(fd.get("deliveryDate")),
@@ -117,7 +129,10 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
 export async function deleteOrder(fd: FormData) {
   await requireOwner();
   const db = await getDb();
-  await db.delete(orders).where(eq(orders.id, num(fd.get("id"))));
+  const id = num(fd.get("id"));
+  const [o] = await db.select({ date: orders.date }).from(orders).where(eq(orders.id, id));
+  if (o && (await lockedMessage(o.date))) redirect(`/orders/${id}?locked=1`);
+  await db.delete(orders).where(eq(orders.id, id));
   refresh();
   redirect("/orders");
 }
@@ -191,7 +206,9 @@ export async function addPurchase(_: ActionState, fd: FormData): Promise<ActionS
   const taxPct = num(fd.get("taxPct"));
   const transportPerKg = num(fd.get("transportPerKg"));
   const wastagePct = num(fd.get("wastagePct"));
-  if (wastagePct < 0 || wastagePct >= 100) return fail("Wastage must be between 0 and 99%.");
+  if (wastagePct < 0 || wastagePct >= 100) return fail("Loss must be between 0 and 99%.");
+  const locked = await lockedMessage(dateOr(fd.get("date")));
+  if (locked) return fail(locked);
   const raw = rawCostPerKg(rate, taxPct, transportPerKg);
   const total = Math.round(raw * rawKg);
   const paidRaw = str(fd.get("amountPaid"));
@@ -217,7 +234,10 @@ export async function addPurchase(_: ActionState, fd: FormData): Promise<ActionS
 export async function deletePurchase(fd: FormData) {
   await requireOwner();
   const db = await getDb();
-  await db.delete(purchases).where(eq(purchases.id, num(fd.get("id"))));
+  const id = num(fd.get("id"));
+  const [p] = await db.select({ date: purchases.date }).from(purchases).where(eq(purchases.id, id));
+  if (p && (await lockedMessage(p.date))) redirect("/closing?locked=1");
+  await db.delete(purchases).where(eq(purchases.id, id));
   refresh();
 }
 
@@ -234,27 +254,38 @@ export async function addPeelBatch(_: ActionState, fd: FormData): Promise<Action
   await requireUser();
   const rawKg = num(fd.get("rawKg"));
   const peeledKg = num(fd.get("peeledKg"));
-  if (rawKg <= 0 || peeledKg <= 0) return fail("Enter raw kg used and peeled kg you got.");
-  if (peeledKg > rawKg) return fail("Peeled kg can't be more than raw kg.");
+  const returnedKg = Math.max(0, num(fd.get("returnedKg")));
+  const repeat = str(fd.get("repeat")) === "1";
+  const date = dateOr(fd.get("date"));
+  if (rawKg <= 0 || peeledKg <= 0) return fail("Enter kg given and peeled kg you got.");
+  if (peeledKg + returnedKg > rawKg + 0.001) return fail("Peeled + returned can't be more than the kg you gave.");
+  const locked = await lockedMessage(date);
+  if (locked) return fail(locked);
   const s = await getSettings();
   const workerId = num(fd.get("workerId")) || null;
+  const labourRate = ownCost(fd, "labourRate") ?? s.labourPerKg;
   const db = await getDb();
   await db.insert(peelBatches).values({
-    date: dateOr(fd.get("date")),
+    date,
     workerId,
     rawKg,
     peeledKg,
-    labourRate: s.labourPerKg,
+    returnedKg,
+    repeat,
+    labourRate,
+    pay: round2(batchPay(peeledKg, labourRate)),
   });
   refresh();
-  const w = Math.round((1 - peeledKg / rawKg) * 100);
-  return done(`Saved. Wastage this time: ${w}%. ${peeledKg} kg added to peeled stock.`);
+  return done(`Saved. Peeling ratio ${Math.round((peeledKg / rawKg) * 100)}%. ${returnedKg} kg is back in raw stock.`);
 }
 
 export async function deleteBatch(fd: FormData) {
   await requireOwner();
   const db = await getDb();
-  await db.delete(peelBatches).where(eq(peelBatches.id, num(fd.get("id"))));
+  const id = num(fd.get("id"));
+  const [b] = await db.select({ date: peelBatches.date }).from(peelBatches).where(eq(peelBatches.id, id));
+  if (b && (await lockedMessage(b.date))) redirect("/closing?locked=1");
+  await db.delete(peelBatches).where(eq(peelBatches.id, id));
   refresh();
 }
 
@@ -263,10 +294,79 @@ export async function addStockAdjustment(_: ActionState, fd: FormData): Promise<
   const kind = str(fd.get("kind")) === "raw" ? "raw" : "peeled";
   const kgVal = num(fd.get("kg"));
   if (!kgVal) return fail("Enter kg to add (or minus kg to remove).");
+  const locked = await lockedMessage(dateOr(fd.get("date")));
+  if (locked) return fail(locked);
   const db = await getDb();
   await db.insert(stockAdjustments).values({ date: dateOr(fd.get("date")), kind, kg: kgVal, note: str(fd.get("note")) });
   refresh();
   return done("Stock corrected.");
+}
+
+/** Typed cost for one order. Empty = use the normal cost; 0 is a real answer. */
+function ownCost(fd: FormData, key: string): number | null {
+  const v = str(fd.get(key));
+  return v === "" ? null : Math.max(0, num(v));
+}
+
+export async function updateOrderCosts(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireOwner();
+  const db = await getDb();
+  const [o] = await db.select().from(orders).where(eq(orders.id, num(fd.get("id"))));
+  if (!o) return fail("Order not found.");
+  const locked = await lockedMessage(o.date);
+  if (locked) return fail(locked);
+  const usual = await currentCosts(await getSettings());
+  const garlic = ownCost(fd, "garlicCost");
+  const labour = ownCost(fd, "labourCost");
+  await db
+    .update(orders)
+    .set({
+      garlicFixed: garlic !== null,
+      labourFixed: labour !== null,
+      garlicCostPerKg: garlic ?? (o.garlicFixed ? round2(usual.garlic) : o.garlicCostPerKg),
+      labourPerKg: labour ?? (o.labourFixed ? round2(usual.labour) : o.labourPerKg),
+      packingPerKg: ownCost(fd, "packingCost") ?? round2(usual.packing),
+      deliveryCost: ownCost(fd, "deliveryCost") ?? o.deliveryCost,
+    })
+    .where(eq(orders.id, o.id));
+  refresh();
+  return done("Costs saved for this order.");
+}
+
+/* ---------- Cash: money the owner puts in or takes out ---------- */
+
+export async function addCashEntry(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireOwner();
+  const amount = num(fd.get("amount"));
+  if (amount <= 0) return fail("Please enter an amount.");
+  const kind = str(fd.get("kind")) === "out" ? "out" : "in";
+  const db = await getDb();
+  await db.insert(cashEntries).values({ date: dateOr(fd.get("date")), kind, amount, note: str(fd.get("note")) });
+  refresh();
+  return done(kind === "in" ? "Saved. Money added to the business." : "Saved. Money taken out.");
+}
+
+export async function deleteCashEntry(fd: FormData) {
+  await requireOwner();
+  const db = await getDb();
+  await db.delete(cashEntries).where(eq(cashEntries.id, num(fd.get("id"))));
+  refresh();
+}
+
+/* ---------- Weekly closing ---------- */
+
+export async function closeWeek(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireOwner();
+  if (!str(fd.get("closingRawKg")) || !str(fd.get("closingPeeledKg"))) return fail("Weigh and enter both: unpeeled left and peeled left.");
+  const r = await closeBooks(str(fd.get("to")), num(fd.get("closingRawKg")), num(fd.get("closingPeeledKg")), str(fd.get("labourPaid")) ? num(fd.get("labourPaid")) : undefined);
+  if (r.ok) refresh();
+  return r.ok ? done(r.message) : fail(r.message);
+}
+
+export async function undoClosing() {
+  await requireOwner();
+  await undoLastClosing();
+  refresh();
 }
 
 /* ---------- Expenses ---------- */
@@ -380,9 +480,11 @@ const NUM_KEYS: (keyof AppSettings)[] = [
   "labourPerKg",
   "usualPrice",
   "deliveryCostPerOrder",
+  "peelRatioPct",
+  "coverDays",
   "mandiTaxPct",
   "transportPerKg",
-  "wastagePct",
+  "lossPct",
   "targetMarginPct",
   "lowStockKg",
   "dailyKg",
@@ -397,8 +499,8 @@ export async function saveSettingsForm(_: ActionState, fd: FormData): Promise<Ac
   for (const k of NUM_KEYS) if (fd.has(k)) patch[k] = num(fd.get(k));
   for (const k of TEXT_KEYS) if (fd.has(k)) patch[k] = str(fd.get(k));
   if (patch.packetSizeKg !== undefined && Number(patch.packetSizeKg) <= 0) return fail("Packet size must be more than 0.");
-  if (patch.wastagePct !== undefined && (Number(patch.wastagePct) < 0 || Number(patch.wastagePct) >= 100))
-    return fail("Wastage must be between 0 and 99%.");
+  if (patch.lossPct !== undefined && (Number(patch.lossPct) < 0 || Number(patch.lossPct) >= 100)) return fail("Loss must be between 0 and 99%.");
+  if (patch.peelRatioPct !== undefined && (Number(patch.peelRatioPct) <= 0 || Number(patch.peelRatioPct) > 100)) return fail("Peeling ratio must be between 1 and 100%.");
   await saveSettings(patch as Partial<AppSettings>);
   refresh();
   return done("Saved.");
@@ -407,6 +509,14 @@ export async function saveSettingsForm(_: ActionState, fd: FormData): Promise<Ac
 export async function setShowGraphs(fd: FormData) {
   await requireOwner();
   await saveSettings({ showGraphs: str(fd.get("value")) === "1" });
+  refresh();
+}
+
+export async function toggleB2B(fd: FormData) {
+  await requireOwner();
+  const t = str(fd.get("type"));
+  const s = await getSettings();
+  await saveSettings({ b2bTypes: s.b2bTypes.includes(t) ? s.b2bTypes.filter((x) => x !== t) : [...s.b2bTypes, t] });
   refresh();
 }
 

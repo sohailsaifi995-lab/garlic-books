@@ -7,7 +7,7 @@ import { ActionForm, QuickAction, SubmitButton } from "@/components/action-form"
 import { Empty, PageHeader, Stat, btnSmall } from "@/components/ui";
 import { addExpense, deleteExpense, stopRecurring } from "../actions";
 
-const CATS = ["Rent", "Electricity", "Labour salary", "Petrol", "Repair", "Phone", "Packing material", "Other"];
+const CATS = ["Rent", "Electricity", "Staff salary (not peeling)", "Petrol", "Repair", "Phone", "Other"];
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   await requireOwner();
@@ -34,7 +34,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           </div>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+      <div className="figures lg:!grid-cols-3">
         <Stat label="Rent, bills & other costs" value={inr(total)} sub={prev ? `Last month ${inr(prev)}` : " "} />
         <Stat label="Adds to every kg sold" value={pnl.kg ? inr(total / pnl.kg, 2) : "—"} sub={`${Math.round(pnl.kg)} kg this month · sell more, this drops`} />
         <div className="col-span-2 lg:col-span-1">
@@ -42,11 +42,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="card !px-0 !pb-1 lg:col-span-2">
-          <h2 className="mb-2 px-[18px] text-[17px] font-bold">{monthLabel(month)}</h2>
+      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+        <div className="card lg:col-span-2">
+          <h2 className="mb-2 text-[19px] font-bold leading-snug">{monthLabel(month)}</h2>
           {list.length === 0 ? (
-            <div className="px-[18px] pb-4"><Empty>No expenses this month yet.</Empty></div>
+            <div className="pb-4"><Empty>No expenses this month yet.</Empty></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="tbl min-w-[520px]">
@@ -63,30 +63,30 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                         ) : e.recurringSourceId ? "Monthly" : "—"}
                       </td>
                       <td className="r font-semibold">{inr(e.amount)}</td>
-                      <td className="r"><QuickAction action={deleteExpense} hidden={{ id: e.id }} confirm="Delete this expense?" className="text-[13px] text-muted underline">Delete</QuickAction></td>
+                      <td className="r"><QuickAction action={deleteExpense} hidden={{ id: e.id }} confirm="Delete this expense?" className="text-[14px] text-muted underline">Delete</QuickAction></td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr><td className="font-bold">Total</td><td><br /></td><td><br /></td><td><br /></td><td className="r font-extrabold">{inr(total)}</td><td><br /></td></tr></tfoot>
+                <tfoot><tr><td className="font-bold">Total</td><td><br /></td><td><br /></td><td><br /></td><td className="r font-bold">{inr(total)}</td><td><br /></td></tr></tfoot>
               </table>
             </div>
           )}
-          <p className="px-[18px] py-3 text-[13px] text-muted">Labour paid per kg and packing are already counted in each order, so don&apos;t add them here.</p>
+          <p className="py-3 text-[14px] text-muted">Labour paid per kg and packing are already counted in each order, so don&apos;t add them here.</p>
         </div>
         <div className="card">
-          <h2 className="mb-3 text-[17px] font-bold">Add an expense</h2>
+          <h2 className="mb-3 text-[19px] font-bold leading-snug">Add an expense</h2>
           <ActionForm action={addExpense} className="flex flex-col gap-3">
             <div>
-              <label htmlFor="category" className="mb-1.5 block text-[13px] font-medium text-muted">What for</label>
+              <label htmlFor="category" className="mb-1 block text-[14px] font-medium text-ink-2">What for</label>
               <select id="category" name="category" className="inp">{CATS.map((c) => <option key={c}>{c}</option>)}</select>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="amount" className="mb-1.5 block text-[13px] font-medium text-muted">Amount (₹)</label>
+                <label htmlFor="amount" className="mb-1 block text-[14px] font-medium text-ink-2">Amount (₹)</label>
                 <input id="amount" name="amount" type="number" min="1" step="1" inputMode="decimal" className="inp" required />
               </div>
               <div>
-                <label htmlFor="date" className="mb-1.5 block text-[13px] font-medium text-muted">Date</label>
+                <label htmlFor="date" className="mb-1 block text-[14px] font-medium text-ink-2">Date</label>
                 <input id="date" name="date" type="date" className="inp" defaultValue={month === startOfMonth(today) ? today : month} />
               </div>
             </div>

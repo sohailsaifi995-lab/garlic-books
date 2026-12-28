@@ -25,10 +25,13 @@ export type AppSettings = {
   stickerCost: number;
   labourPerKg: number;
   usualPrice: number;
-  deliveryCostPerOrder: number;
   mandiTaxPct: number;
   transportPerKg: number;
-  wastagePct: number;
+  lossPct: number; // skin and bad cloves only
+  peelRatioPct: number; // peeled kg ÷ kg given
+  b2bTypes: string[];
+  coverDays: number;
+  deliveryCostPerOrder: number;
   targetMarginPct: number;
   lowStockKg: number;
   dailyKg: number;
@@ -51,10 +54,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stickerCost: 4,
   labourPerKg: 6,
   usualPrice: 230,
-  deliveryCostPerOrder: 60,
   mandiTaxPct: 8,
   transportPerKg: 4,
-  wastagePct: 30,
+  lossPct: 15,
+  peelRatioPct: 70,
+  b2bTypes: ["Hotel", "Distributor"],
+  deliveryCostPerOrder: 40,
+  coverDays: 7,
   targetMarginPct: 25,
   lowStockKg: 20,
   dailyKg: 15,

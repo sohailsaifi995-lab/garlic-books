@@ -32,7 +32,7 @@ async function connect(): Promise<DB> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const dir = path.join(process.cwd(), ".data", "pglite");
+  const dir = process.env.GB_DATA_DIR || path.join(process.cwd(), ".data", "pglite");
   (await import("node:fs")).mkdirSync(dir, { recursive: true });
   const client = new PGlite(dir);
   const db = drizzle(client, { schema });

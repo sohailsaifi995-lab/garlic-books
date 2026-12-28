@@ -17,7 +17,7 @@ import {
   removeCustomerType,
   removeUser,
   saveSettingsForm,
-  setShowGraphs,
+  setShowGraphs, toggleB2B,
 } from "../actions";
 
 function when(iso: string) {
@@ -45,16 +45,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-2 xl:grid-cols-3">
         <Section title="Costs per kg">
           <ActionForm action={saveSettingsForm} resetOnSuccess={false} className="flex flex-col">
             <Row name="packetSizeKg" label="Packet size" hint="kg of peeled garlic per packet" value={s.packetSizeKg} />
             <Row name="pouchCost" label="Panni / pouch per packet (₹)" value={s.pouchCost} />
             <Row name="stickerCost" label="Sticker / label per packet (₹)" value={s.stickerCost} />
-            <Row name="labourPerKg" label="Labour per peeled kg (₹)" hint="Peeling paid per kg" value={s.labourPerKg} />
+            <Row name="labourPerKg" label="Labour per peeled kg (₹)" hint="usual rate, you can change it each time" value={s.labourPerKg} />
             <div className="flex min-h-[54px] items-center justify-between border-t border-line-soft font-bold">
-              <span>Packing + labour</span>
-              <span>{inr(packingCost(s) + s.labourPerKg, 2)} / kg</span>
+              <span>Packing</span>
+              <span>{inr(packingCost(s), 2)} / kg</span>
             </div>
             <SaveBtn />
           </ActionForm>
@@ -63,10 +63,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Section title="Usual values (filled in for you)">
           <ActionForm action={saveSettingsForm} resetOnSuccess={false} className="flex flex-col">
             <Row name="usualPrice" label="Usual selling price (₹/kg)" value={s.usualPrice} />
-            <Row name="deliveryCostPerOrder" label="Usual delivery cost (₹)" hint="your cost per order" value={s.deliveryCostPerOrder} />
+            <Row name="deliveryCostPerOrder" label="Delivery cost per order (₹)" hint="you pay it, free for the customer" value={s.deliveryCostPerOrder} />
             <Row name="mandiTaxPct" label="Mandi tax (%)" value={s.mandiTaxPct} />
             <Row name="transportPerKg" label="Transport per kg (₹)" value={s.transportPerKg} />
-            <Row name="wastagePct" label="Peeling wastage (%)" hint="Real wastage is shown on Stock" value={s.wastagePct} />
+            <Row name="lossPct" label="Skin & waste loss (%)" hint="Starting guess until first closing" value={s.lossPct} />
+            <Row name="peelRatioPct" label="Peeling ratio (%)" hint="Starting guess until first closing" value={s.peelRatioPct} />
             <Row name="targetMarginPct" label="Margin I want (%)" value={s.targetMarginPct} />
             <SaveBtn />
           </ActionForm>
@@ -87,12 +88,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ActionForm action={saveSettingsForm} resetOnSuccess={false} className="flex flex-col">
             <Row name="lowStockKg" label="Low stock alert (kg)" hint="Warn when stock is below" value={s.lowStockKg} />
             <Row name="dailyKg" label="Kg you sell a day" hint="For “stock lasts” days" value={s.dailyKg} />
+            <Row name="coverDays" label="Keep stock for (days)" hint="For the buying plan" value={s.coverDays} />
             <Row name="reminderDays" label="Remind after (days)" hint="Payment waiting longer is marked" value={s.reminderDays} />
             <Row name="creditLimit" label="Warn if customer owes over (₹)" value={s.creditLimit} />
             <SaveBtn />
           </ActionForm>
           <div className="mt-3 flex min-h-[54px] items-center justify-between border-t border-line-soft">
-            <div>Show graphs<small className="block text-xs text-muted">Turn off to hide all graphs</small></div>
+            <div>Show graphs<small className="block text-[13px] text-muted">Turn off to hide all graphs</small></div>
             <QuickAction
               action={setShowGraphs}
               hidden={{ value: s.showGraphs ? "0" : "1" }}
@@ -107,8 +109,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Section title="Customer types">
           <div className="mb-3 flex flex-wrap gap-2">
             {s.customerTypes.map((t) => (
-              <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-[#eef0ec] py-1.5 pl-3 pr-2 text-sm">
+              <span key={t} className="inline-flex items-center gap-1.5 rounded-md bg-ground py-1.5 pl-3 pr-2 text-sm">
                 {t}
+                <QuickAction action={toggleB2B} hidden={{ type: t }} className={`rounded-sm px-2 text-[13px] font-bold ${s.b2bTypes.includes(t) ? "bg-brand text-white" : "bg-white text-muted"}`}>{s.b2bTypes.includes(t) ? "Business" : "Home"}</QuickAction>
                 {s.customerTypes.length > 1 && (
                   <QuickAction action={removeCustomerType} hidden={{ type: t }} confirm={`Remove "${t}" from the list? Customers keep their type.`} className="px-1 text-muted">
                     <span aria-label={`Remove ${t}`}>×</span>
@@ -125,7 +128,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {/* Google Drive */}
         <div className="card lg:col-span-2 xl:col-span-1" id="drive">
-          <h2 className="mb-1 flex items-center gap-2 text-[17px] font-bold">
+          <h2 className="mb-1 flex items-center gap-2 text-[19px] font-bold leading-snug">
             <Icon name="drive" size={20} /> Google Drive backup
           </h2>
           <p className="mb-3 text-sm text-muted">Every night at 11 pm, an Excel file with all your data is saved to a folder called “Garlic Books Backups” in your Drive.</p>
@@ -142,11 +145,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <code className="break-all rounded bg-white px-1">GOOGLE_CLIENT_ID</code> and{" "}
               <code className="break-all rounded bg-white px-1">GOOGLE_CLIENT_SECRET</code>. The steps are in the README file. Until then, use the Excel download below.
             </Notice>
-            <a href="/api/backup/download" className="text-sm font-semibold text-brand">Download an Excel backup now</a>
+            <a href="/api/backup/download" className="text-sm font-semibold text-brand hover:underline">Download an Excel backup now</a>
             </div>
           ) : g?.refreshToken ? (
             <div className="flex flex-col gap-3">
-              <div className="rounded-xl bg-brand-soft px-3.5 py-3 text-sm text-[#173f2a]">
+              <div className="rounded-xl bg-brand-soft px-3.5 py-3 text-sm text-ink">
                 Connected to <b>{g.email || "your Google account"}</b>
               </div>
               <div className="text-sm">
@@ -163,21 +166,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <SubmitButton pendingText="Backing up…">Back up now</SubmitButton>
               </ActionForm>
               <div className="flex items-center justify-between text-sm">
-                <a href="/api/backup/download" className="font-semibold text-brand">Download Excel to this device</a>
+                <a href="/api/backup/download" className="font-semibold text-brand hover:underline">Download Excel to this device</a>
                 <QuickAction action={disconnectGoogle} confirm="Stop daily backups to this Google Drive?" className="text-muted underline">Disconnect</QuickAction>
               </div>
             </div>
           ) : (
             <form action="/api/google/connect" method="get" className="flex flex-col gap-3">
               <div>
-                <label htmlFor="g-email" className="mb-1.5 block text-[13px] font-medium text-muted">Your Gmail address</label>
+                <label htmlFor="g-email" className="mb-1 block text-[14px] font-medium text-ink-2">Your Gmail address</label>
                 <input id="g-email" name="email" type="email" className="inp" placeholder="you@gmail.com" required />
               </div>
               <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
                 <Icon name="drive" size={20} /> Connect Google Drive
               </button>
-              <p className="text-xs text-muted">Google will ask you to allow access. The app can only see the files it creates, nothing else in your Drive.</p>
-              <a href="/api/backup/download" className="text-sm font-semibold text-brand">Or download an Excel backup now</a>
+              <p className="text-[13px] text-muted">Google will ask you to allow access. The app can only see the files it creates, nothing else in your Drive.</p>
+              <a href="/api/backup/download" className="text-sm font-semibold text-brand hover:underline">Or download an Excel backup now</a>
             </form>
           )}
         </div>
@@ -187,7 +190,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div key={u.id} className="flex min-h-[54px] items-center justify-between gap-3 border-t border-line-soft first:border-t-0">
               <div>
                 <b>{u.name}</b>{u.id === me.id && " (you)"}
-                <small className="block text-xs text-muted">{u.role === "owner" ? "Owner · sees everything" : "Staff · orders, deliveries, stock, labour. No profit."} · {u.login}</small>
+                <small className="block text-[13px] text-muted">{u.role === "owner" ? "Owner · sees everything" : "Staff · orders, deliveries, stock, labour. No profit."} · {u.login}</small>
               </div>
               {u.id !== me.id && (
                 <QuickAction action={removeUser} hidden={{ id: u.id }} confirm={`Remove ${u.name}? They won't be able to log in.`} className="text-sm text-muted underline">Remove</QuickAction>
@@ -195,7 +198,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </div>
           ))}
           <details className="mt-2 border-t border-line-soft pt-3">
-            <summary className="cursor-pointer font-semibold text-brand">+ Add a person</summary>
+            <summary className="cursor-pointer font-semibold text-brand hover:underline">+ Add a person</summary>
             <ActionForm action={addStaff} className="mt-3 flex flex-col gap-2.5">
               <input name="name" aria-label="Name" placeholder="Name" className="inp" required />
               <input name="login" aria-label="Phone or email to log in" placeholder="Phone or email (to log in)" className="inp" required />
@@ -208,7 +211,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </ActionForm>
           </details>
           <details className="mt-2 border-t border-line-soft pt-3">
-            <summary className="cursor-pointer font-semibold text-brand">Change my password</summary>
+            <summary className="cursor-pointer font-semibold text-brand hover:underline">Change my password</summary>
             <ActionForm action={changePassword} className="mt-3 flex flex-col gap-2.5">
               <input name="current" type="password" aria-label="Current password" placeholder="Current password" className="inp" required />
               <input name="next" type="password" aria-label="New password" placeholder="New password" className="inp" required />
@@ -224,7 +227,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="card">
-      <h2 className="mb-2 text-[17px] font-bold">{title}</h2>
+      <h2 className="mb-2 text-[19px] font-bold leading-snug">{title}</h2>
       {children}
     </div>
   );
@@ -235,7 +238,7 @@ function Row({ name, label, hint, value, text, wide }: { name: string; label: st
     <div className="flex min-h-[54px] items-center justify-between gap-3 border-t border-line-soft py-1.5 first:border-t-0">
       <label htmlFor={"s-" + name} className="text-[15px]">
         {label}
-        {hint && <small className="block text-xs text-muted">{hint}</small>}
+        {hint && <small className="block text-[13px] text-muted">{hint}</small>}
       </label>
       <input
         id={"s-" + name}

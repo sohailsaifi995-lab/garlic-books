@@ -10,6 +10,7 @@ import {
   jsonb,
   index,
 } from "drizzle-orm/pg-core";
+import type { Lot } from "../lib/costing";
 
 /** All Garlic Books tables live in their own schema, so they never clash with other apps in the same database. */
 export const gb = pgSchema("garlic_books");
@@ -57,7 +58,11 @@ export const orders = gb.table(
     kg: doublePrecision("kg").notNull(),
     rate: doublePrecision("rate").notNull(),
     deliveryCharge: doublePrecision("delivery_charge").notNull().default(0), // charged to customer
-    deliveryCost: doublePrecision("delivery_cost").notNull().default(0), // your own cost
+    deliveryCost: doublePrecision("delivery_cost").notNull().default(0), // what you pay for delivery
+    b2b: boolean("b2b").notNull().default(false),
+    garlicFixed: boolean("garlic_fixed").notNull().default(false), // cost typed for this order, closing keeps it
+    labourFixed: boolean("labour_fixed").notNull().default(false),
+    costStatus: text("cost_status").notNull().default("old"), // estimate | final | old (saved before weekly closing existed)
     garlicCostPerKg: doublePrecision("garlic_cost_per_kg").notNull(),
     packingPerKg: doublePrecision("packing_per_kg").notNull(),
     labourPerKg: doublePrecision("labour_per_kg").notNull(),
@@ -114,8 +119,11 @@ export const peelBatches = gb.table("peel_batches", {
   id: serial("id").primaryKey(),
   date: date("date", { mode: "string" }).notNull(),
   workerId: integer("worker_id").references(() => workers.id),
-  rawKg: doublePrecision("raw_kg").notNull(),
+  rawKg: doublePrecision("raw_kg").notNull(), // given for peeling
   peeledKg: doublePrecision("peeled_kg").notNull(),
+  returnedKg: doublePrecision("returned_kg").notNull().default(0), // came back unpeeled
+  repeat: boolean("repeat").notNull().default(false), // garlic that was given before
+  pay: doublePrecision("pay").notNull().default(0), // what this work costs you
   labourRate: doublePrecision("labour_rate").notNull(),
   paid: boolean("paid").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -126,6 +134,44 @@ export const stockAdjustments = gb.table("stock_adjustments", {
   date: date("date", { mode: "string" }).notNull(),
   kind: text("kind").notNull(), // raw | peeled
   kg: doublePrecision("kg").notNull(), // + adds, - removes
+  note: text("note").notNull().default(""),
+  closingId: integer("closing_id"), // set when a weekly closing made this correction
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** One row per closed week (or month). Everything dated inside it is locked. */
+export const closings = gb.table("closings", {
+  id: serial("id").primaryKey(),
+  fromDate: date("from_date", { mode: "string" }).notNull(),
+  toDate: date("to_date", { mode: "string" }).notNull().unique(),
+  givenKg: doublePrecision("given_kg").notNull(),
+  peeledKg: doublePrecision("peeled_kg").notNull(),
+  rawUsedKg: doublePrecision("raw_used_kg").notNull(),
+  lossKg: doublePrecision("loss_kg").notNull(),
+  lossPct: doublePrecision("loss_pct").notNull(),
+  ratioPct: doublePrecision("ratio_pct").notNull(),
+  garlicPerKg: doublePrecision("garlic_per_kg").notNull(),
+  labourPerKg: doublePrecision("labour_per_kg").notNull(),
+  soldKg: doublePrecision("sold_kg").notNull(),
+  labourPaid: doublePrecision("labour_paid").notNull().default(0),
+  spoiledKg: doublePrecision("spoiled_kg").notNull(),
+  spoilageCost: doublePrecision("spoilage_cost").notNull(),
+  closingRawKg: doublePrecision("closing_raw_kg").notNull(),
+  closingRawValue: doublePrecision("closing_raw_value").notNull(),
+  rawLots: jsonb("raw_lots").$type<Lot[]>(), // what is left, purchase by purchase
+  peeledLots: jsonb("peeled_lots").$type<Lot[]>(),
+  closingPeeledKg: doublePrecision("closing_peeled_kg").notNull(),
+  closingPeeledGarlic: doublePrecision("closing_peeled_garlic").notNull(),
+  closingPeeledLabour: doublePrecision("closing_peeled_labour").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Money the owner puts into the business or takes out of it. */
+export const cashEntries = gb.table("cash_entries", {
+  id: serial("id").primaryKey(),
+  date: date("date", { mode: "string" }).notNull(),
+  kind: text("kind").notNull(), // in | out
+  amount: doublePrecision("amount").notNull(),
   note: text("note").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -160,6 +206,7 @@ export type Purchase = typeof purchases.$inferSelect;
 export type Expense = typeof expenses.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type PeelBatch = typeof peelBatches.$inferSelect;
+export type Closing = typeof closings.$inferSelect;
 export type Worker = typeof workers.$inferSelect;
 export type MandiRate = typeof mandiRates.$inferSelect;
 export type User = typeof users.$inferSelect;

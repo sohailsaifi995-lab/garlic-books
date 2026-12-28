@@ -8,7 +8,7 @@ import { getSettings } from "@/lib/settings";
 import { HideableChart } from "@/components/charts";
 import { ChipLink, Empty, PageHeader, TypeTag } from "@/components/ui";
 
-const COLORS = ["#1f5a3d", "#3e8e63", "#d9a21b", "#6b8fb3", "#9a5b00", "#7a6aa8"];
+const COLORS = ["#14171b", "#1f3fa8", "#7d8691", "#b4bac2", "#4a525c", "#cdd2d8"];
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ t?: string; f?: string; q?: string }> }) {
   const user = await requireUser();
@@ -63,7 +63,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <form action="/customers" className="flex">
             <input type="hidden" name="t" value={t} />
             <input type="hidden" name="f" value={f} />
-            <input name="q" defaultValue={q} placeholder="Search name or phone" aria-label="Search customers" className="h-11 w-72 max-w-full rounded-xl border border-[#d9d4c7] bg-white px-3 text-[15px]" />
+            <input name="q" defaultValue={q} placeholder="Search name or phone" aria-label="Search customers" className="h-11 w-72 max-w-full rounded-xl border border-line-strong bg-white px-3 text-[15px]" />
           </form>
         }
       />
@@ -78,38 +78,40 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {byType.map((b, i) => (
               <div key={b.type} className="rounded-xl bg-ground p-3.5">
-                <div className="flex justify-between"><b>{b.type}s</b><span className="text-[13px] text-muted">{b.count} customers</span></div>
-                <div className="my-1 text-2xl font-extrabold">{inr(b.sales)}</div>
-                <div className="text-[13px] text-muted">{kg(b.kg)}{b.every ? ` · orders every ${b.every} days` : ""}</div>
-                <div className="mt-2.5 h-2.5 rounded-full bg-line">
-                  <div className="h-full rounded-full" style={{ width: `${totalSales ? (b.sales / totalSales) * 100 : 0}%`, background: COLORS[i % COLORS.length] }} />
+                <div className="flex justify-between"><b>{b.type}s</b><span className="text-[14px] text-muted">{b.count} customers</span></div>
+                <div className="my-1 text-2xl font-bold">{inr(b.sales)}</div>
+                <div className="text-[14px] text-muted">{kg(b.kg)}{b.every ? ` · orders every ${b.every} days` : ""}</div>
+                <div className="mt-2.5 h-2 bg-line-soft">
+                  <div className="h-full" style={{ width: `${totalSales ? (b.sales / totalSales) * 100 : 0}%`, background: COLORS[i % COLORS.length] }} />
                 </div>
-                <div className="mt-1 text-[13px] text-muted">{totalSales ? Math.round((b.sales / totalSales) * 100) : 0}% of sales</div>
+                <div className="mt-1 text-[14px] text-muted">{totalSales ? Math.round((b.sales / totalSales) * 100) : 0}% of sales</div>
               </div>
             ))}
           </div>
         </HideableChart>
       </div>
 
-      <div className="mb-2 flex flex-wrap gap-2">
+      <div className="mb-3"><div className="pick">
         <ChipLink href={qs({ t: "all" })} on={t === "all"}>All types</ChipLink>
         {types.map((x) => (
           <ChipLink key={x} href={qs({ t: x })} on={t === x}>{x}s</ChipLink>
         ))}
-      </div>
+      </div></div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-[13px] text-muted">Orders:</span>
+        <span className="text-[14px] text-muted">Orders:</span>
+        <div className="pick">
         <ChipLink href={qs({ f: "any" })} on={f === "any"}>Any</ChipLink>
         {(["weekly", "2weeks", "monthly", "quiet", "new"] as Freq[]).map((x) => (
           <ChipLink key={x} href={qs({ f: x })} on={f === x}>{FREQ_LABEL[x]}</ChipLink>
         ))}
+        </div>
       </div>
 
       {list.length === 0 ? (
         <Empty>{stats.length === 0 ? "No customers yet. They are added by themselves when you make an order." : "No customers match these filters."}</Empty>
       ) : (
         <>
-          <div className="card hidden overflow-x-auto !p-0 lg:block">
+          <div className="card hidden overflow-x-auto lg:block">
             <table className="tbl">
               <thead>
                 <tr>
@@ -127,10 +129,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 {list.map((c) => {
                   const st = status(c);
                   return (
-                    <tr key={c.id} className="hover:bg-[#faf8f3]">
+                    <tr key={c.id} className="hover:bg-ground">
                       <td>
                         <Link href={`/customers/${c.id}`} className="font-bold hover:underline">{c.name}</Link>
-                        <div className="text-[13px] text-muted">{prettyPhone(c.phone)}</div>
+                        <div className="text-[14px] text-muted">{prettyPhone(c.phone)}</div>
                       </td>
                       <td>{c.type}</td>
                       <td>{c.avgGap ? `${c.avgGap} days` : "—"}</td>
@@ -153,7 +155,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-bold">{c.name}</div>
-                      <div className="text-[13px] text-muted">{prettyPhone(c.phone)}</div>
+                      <div className="text-[14px] text-muted">{prettyPhone(c.phone)}</div>
                     </div>
                     <TypeTag>{c.type}</TypeTag>
                   </div>
@@ -161,12 +163,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     <span>{c.avgGap ? <>Orders every <b>{c.avgGap} days</b></> : `${c.orderCount} order${c.orderCount === 1 ? "" : "s"}`}</span>
                     <span>Total <b>{inr(c.sales)}</b></span>
                   </div>
-                  <div className={`text-[13px] font-semibold ${st.cls}`}>{st.text}</div>
+                  <div className={`text-[14px] font-semibold ${st.cls}`}>{st.text}</div>
                 </Link>
               );
             })}
           </div>
-          <p className="mt-2 text-[13px] text-muted">Showing {list.length} of {stats.length}</p>
+          <p className="mt-2 text-[14px] text-muted">Showing {list.length} of {stats.length}</p>
         </>
       )}
     </div>

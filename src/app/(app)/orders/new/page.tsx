@@ -17,12 +17,14 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
       <PageHeader title="New order" back={{ href: "/orders", label: "Orders" }} sub="Type the phone number first. Old customers fill in by themselves." />
       <OrderForm
         types={s.customerTypes}
-        garlicCost={costs.garlic}
+        lots={user.role === "owner" ? costs.lots : []}
         packing={costs.packing}
         labour={costs.labour}
         peeledStock={stock.peeled}
         usualPrice={s.usualPrice}
         deliveryCost={s.deliveryCostPerOrder}
+        marginPct={s.targetMarginPct}
+        closedTo={costs.closedTo}
         creditLimit={s.creditLimit}
         today={today}
         tomorrow={addDays(today, 1)}

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Every screen shows live business data, so pages are always rendered fresh.
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": {

@@ -62,9 +62,9 @@ export function HideableChart({
   return (
     <div className="card">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-[17px] font-bold">{title}</h2>
+        <h2 className="text-[19px] font-bold leading-snug">{title}</h2>
         {enabled && (
-          <button onClick={toggle} className="no-print shrink-0 whitespace-nowrap px-2 py-1 text-sm font-semibold text-brand">
+          <button onClick={toggle} className="no-print shrink-0 whitespace-nowrap px-2 py-1 text-[15px] font-medium text-brand hover:underline">
             {show ? "Hide graph" : "Show graph"}
           </button>
         )}
@@ -91,31 +91,32 @@ export function MoneyBars({
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 18, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#ece8de" />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#e7e3d8" }} tick={{ fontSize: 12, fill: "#5b635e" }} />
+          <CartesianGrid vertical={false} stroke="#e5e8eb" />
+          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#9aa1aa" }} tick={{ fontSize: 13, fill: "#596069" }} />
           <YAxis
             width={48}
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 12, fill: "#5b635e" }}
+            tick={{ fontSize: 13, fill: "#596069" }}
             tickFormatter={(v: number) => (money ? short(v) : String(v))}
             domain={refLine ? ["dataMin - 5", "dataMax + 3"] : [0, "auto"]}
           />
           <Tooltip
+            contentStyle={{ borderRadius: 3, borderColor: "#9aa1aa", fontSize: 14 }}
             formatter={(v) => (money ? `₹${Number(v).toLocaleString("en-IN")}` : String(v))}
-            cursor={{ fill: "rgba(31,90,61,.06)" }}
+            cursor={{ fill: "rgba(20,23,27,.05)" }}
           />
           {bars.length > 1 && <Legend wrapperStyle={{ fontSize: 13 }} />}
           {refLine && (
             <ReferenceLine
               y={refLine.y}
-              stroke="#b42318"
+              stroke="#c0271d"
               strokeDasharray="5 4"
-              label={{ value: refLine.label, position: "insideTopRight", fill: "#b42318", fontSize: 12 }}
+              label={{ value: refLine.label, position: "insideTopRight", fill: "#c0271d", fontSize: 12 }}
             />
           )}
           {bars.map((b) => (
-            <Bar key={b.key} dataKey={b.key} name={b.name} fill={b.color} radius={[6, 6, 0, 0]} maxBarSize={56} />
+            <Bar key={b.key} dataKey={b.key} name={b.name} fill={b.color} radius={0} isAnimationActive={false} maxBarSize={34} />
           ))}
         </BarChart>
       </ResponsiveContainer>

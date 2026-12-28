@@ -1,26 +1,19 @@
 import Link from "next/link";
-import { and, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders } from "@/db/schema";
+import { customers, orders } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
+import { moneyNow } from "@/lib/cash";
 import { addDays, endOfMonth, longDay, shortDate, startOfMonth, startOfWeek, todayIST } from "@/lib/dates";
 import { inr, kg } from "@/lib/format";
 import { orderTotals } from "@/lib/calc";
-import {
-  currentCosts,
-  customerStats,
-  duesList,
-  ensureRecurringExpenses,
-  noLossKg,
-  ordersBetween,
-  profitBetween,
-  stockLevels,
-  weeklySeries,
-} from "@/lib/queries";
+import { openFrom } from "@/lib/closing";
+import { currentCosts, customerStats, duesList, ensureRecurringExpenses, ordersBetween, profitBetween, stockLevels, weeklySeries } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
 import { HideableChart, MoneyBars } from "@/components/charts";
-import { Card, CardTitle, ChipLink, Empty, Stat } from "@/components/ui";
-import { Icon } from "@/components/icons";
+import { ChipLink, Empty, PageHeader, Section, Stat, Sum } from "@/components/ui";
+
+const link = "font-semibold text-brand underline-offset-2 hover:underline";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   await requireOwner();
@@ -28,305 +21,138 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   await ensureRecurringExpenses();
   const s = await getSettings();
   const today = todayIST();
+  const tomorrow = addDays(today, 1);
   const from = p === "today" ? today : p === "week" ? startOfWeek(today) : startOfMonth(today);
-  const to = p === "month" ? endOfMonth(today) : today;
-  const period = await profitBetween(from, to);
+  const period = await profitBetween(from, p === "month" ? endOfMonth(today) : today);
   const month = p === "month" ? period : await profitBetween(startOfMonth(today), endOfMonth(today));
-  const lastMonthStart = startOfMonth(addDays(startOfMonth(today), -1));
-  const lastMonth = p === "month" ? await profitBetween(lastMonthStart, endOfMonth(lastMonthStart)) : null;
+  const weeks = weeklySeries(month, today);
   const stock = await stockLevels();
   const costs = await currentCosts(s);
-  const weeks = weeklySeries(month, today);
-  const noLoss = noLossKg(month, s.usualPrice, costs.total + s.deliveryCostPerOrder / 10);
-  const stats = await customerStats();
+  const money = await moneyNow(s);
   const dues = await duesList();
-  const duesTotal = dues.reduce((a, d) => a + d.owes, 0);
-
-  const db = await getDb();
-  const tomorrow = addDays(today, 1);
-  const [tm] = await db
-    .select({ kg: sql<number>`coalesce(sum(${orders.kg}),0)`, n: sql<number>`count(*)` })
-    .from(orders)
-    .where(and(gte(orders.deliveryDate, today), lte(orders.deliveryDate, tomorrow), sql`${orders.deliveryStatus} <> 'delivered'`));
-  const pendingKg = Number(tm.kg);
-  const shortBy = pendingKg - stock.peeled;
-  const late = stats.filter((c) => c.lateDays > 0 && c.freq !== "quiet").sort((a, b) => b.lateDays - a.lateDays);
-  const quiet = stats.filter((c) => c.freq === "quiet");
+  const stats = await customerStats();
   const latest = (await ordersBetween(addDays(today, -365), addDays(today, 30))).slice(0, 6);
+  const db = await getDb();
+  const toDeliver = await db
+    .select({ o: orders, c: customers })
+    .from(orders)
+    .innerJoin(customers, eq(orders.customerId, customers.id))
+    .where(and(lte(orders.deliveryDate, tomorrow), ne(orders.deliveryStatus, "delivered")))
+    .orderBy(asc(orders.deliveryDate), asc(orders.id));
+  const deliverKg = toDeliver.reduce((a, r) => a + r.o.kg, 0);
 
-  const change = lastMonth && lastMonth.profit !== 0 ? ((period.profit - lastMonth.profit) / Math.abs(lastMonth.profit)) * 100 : null;
-  const keepPer100 = period.sales > 0 ? (period.profit / period.sales) * 100 : 0;
-  const periodLabel = p === "today" ? "today" : p === "week" ? "this week" : "this month";
+  const peeled = Math.max(0, stock.peeled);
+  const raw = Math.max(0, stock.raw);
+  const allKg = peeled + raw * (1 - costs.lossPct / 100);
+  const daysLeft = s.dailyKg > 0 ? Math.floor(allKg / s.dailyKg) : null;
+  const short = Math.max(0, -stock.peeled); // every order is already taken out of stock
 
-  const alerts: { tone: "red" | "amber"; node: React.ReactNode }[] = [];
-  if (shortBy > 0)
-    alerts.push({
-      tone: "red",
-      node: (
-        <>
-          Today and tomorrow you deliver <b>{kg(pendingKg)}</b> but have {kg(Math.max(0, stock.peeled))} peeled.{" "}
-          <Link href="/stock#peel" className="font-semibold underline">
-            Peel about {kg(Math.ceil(shortBy / (1 - (stock.realWastage ?? s.wastagePct) / 100)))} raw
-          </Link>
-        </>
-      ),
-    });
-  else if (stock.peeled < s.lowStockKg)
-    alerts.push({ tone: "amber", node: <>Peeled stock is low: <b>{kg(stock.peeled)}</b>. Peel some raw garlic soon.</> });
-  if (stock.raw < s.lowStockKg)
-    alerts.push({ tone: "amber", node: <>Raw garlic is low: <b>{kg(stock.raw)}</b>. Time to go to the mandi.</> });
-  if (duesTotal > 0)
-    alerts.push({
-      tone: "amber",
-      node: (
-        <>
-          <b>{inr(duesTotal)}</b> to collect from {dues.length} customer{dues.length > 1 ? "s" : ""}.{" "}
-          <Link href="/dues" className="font-semibold underline">
-            Send reminders
-          </Link>
-        </>
-      ),
-    });
-  for (const c of late.slice(0, 2))
-    alerts.push({
-      tone: "amber",
-      node: (
-        <>
-          <Link href={`/customers/${c.id}`} className="font-bold underline">
-            {c.name}
-          </Link>{" "}
-          usually orders every {c.avgGap} days. {c.lateDays} day{c.lateDays > 1 ? "s" : ""} late.
-        </>
-      ),
-    });
-  for (const c of quiet.slice(0, 2))
-    alerts.push({
-      tone: "red",
-      node: (
-        <>
-          <Link href={`/customers/${c.id}`} className="font-bold underline">
-            {c.name}
-          </Link>{" "}
-          has not ordered for {c.daysSinceLast} days. Call them.
-        </>
-      ),
-    });
-  if (month.lossOrders.length)
-    alerts.push({
-      tone: "red",
-      node: (
-        <>
-          <b>{month.lossOrders.length} order{month.lossOrders.length > 1 ? "s" : ""}</b> lost money this month.{" "}
-          <Link href="/profit" className="font-semibold underline">
-            See why
-          </Link>
-        </>
-      ),
-    });
-  if (!costs.hasPurchase)
-    alerts.unshift({
-      tone: "amber",
-      node: (
-        <>
-          Add your first garlic purchase so the app knows your cost.{" "}
-          <Link href="/stock" className="font-semibold underline">
-            Add purchase
-          </Link>
-        </>
-      ),
-    });
+  // What needs doing, most urgent first
+  const todo: { red?: boolean; node: React.ReactNode }[] = [];
+  if (!costs.hasPurchase) todo.push({ node: <>Add your first garlic purchase so the app knows your cost. <Link href="/stock" className={link}>Add purchase</Link></> });
+  if (money.putIn === 0) todo.push({ node: <>Write the money you invested, so cash in hand is right. <Link href="/cash#add" className={link}>Add investment</Link></> });
+  else if (money.cash < 0) todo.push({ red: true, node: <>Your books show more cash going out than you had. Something is missing. <Link href="/cash" className={link}>Check cash flow</Link></> });
+  if (short > 0) todo.push({ red: true, node: <>You are {kg(short)} short of peeled garlic for your orders. <Link href="/stock#peel" className={link}>Give {kg(Math.ceil(short / (costs.ratioPct / 100)))} for peeling</Link></> });
+  else if (stock.peeled < s.lowStockKg) todo.push({ node: <>Only {kg(peeled)} peeled garlic left. <Link href="/stock#peel" className={link}>Peel more</Link></> });
+  if (raw < s.lowStockKg) todo.push({ node: <>Only {kg(raw)} raw garlic left. <Link href="/health#buy" className={link}>See how much to buy</Link></> });
+  const open = await openFrom();
+  if (open && addDays(open, 7) <= today) todo.push({ node: <>Garlic not weighed since {shortDate(open)}. <Link href="/closing" className={link}>Close the week</Link> to get your real cost.</> });
+  const late = dues.filter((d) => d.waitingDays >= s.reminderDays);
+  if (late.length) todo.push({ node: <>{inr(late.reduce((a, d) => a + d.owes, 0))} is waiting {s.reminderDays} days or more. <Link href="/dues" className={link}>Remind {late.length === 1 ? late[0].customer.name : `${late.length} customers`}</Link></> });
+  if (month.lossOrders.length) todo.push({ red: true, node: <>{month.lossOrders.length} order{month.lossOrders.length > 1 ? "s" : ""} lost money this month. <Link href="/orders?f=loss" className={link}>See which</Link></> });
+  for (const c of stats.filter((c) => c.freq === "quiet").slice(0, 2)) todo.push({ node: <><Link href={`/customers/${c.id}`} className={link}>{c.name}</Link> has not ordered for {c.daysSinceLast} days.</> });
+  for (const c of stats.filter((c) => c.lateDays > 0 && c.freq !== "quiet").sort((a, b) => b.lateDays - a.lateDays).slice(0, 2))
+    todo.push({ node: <><Link href={`/customers/${c.id}`} className={link}>{c.name}</Link> usually orders every {c.avgGap} days and is {c.lateDays} day{c.lateDays > 1 ? "s" : ""} late.</> });
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="text-sm text-muted">{longDay(today)}</div>
-          <h1 className="text-[26px] font-extrabold lg:text-[30px]">Home</h1>
-        </div>
-        <div className="flex gap-2">
-          <ChipLink href="/?p=today" on={p === "today"}>Today</ChipLink>
-          <ChipLink href="/?p=week" on={p === "week"}>This week</ChipLink>
-          <ChipLink href="/?p=month" on={p === "month"}>This month</ChipLink>
-        </div>
+      <PageHeader title={longDay(today)} />
+
+      <div className="figures">
+        <Link href="/cash" className="hover:bg-ground"><Stat label="Cash remaining" value={inr(money.cash)} tone={money.cash < 0 ? "red" : "plain"} sub="After garlic, wages and expenses" /></Link>
+        <Link href="/dues" className="hover:bg-ground"><Stat label="Customers owe you" value={inr(money.owedToYou)} sub={dues.length ? `${dues.length} customer${dues.length > 1 ? "s" : ""}` : "Everyone has paid"} /></Link>
+        <Link href="/stock" className="hover:bg-ground"><Stat label="Peeled, ready to sell" value={kg(peeled)} tone={short > 0 ? "red" : "plain"} sub={`and ${kg(raw)} raw`} /></Link>
+        <Link href="/stock" className="hover:bg-ground"><Stat label="Garlic lasts" value={daysLeft === null ? "—" : `${daysLeft} day${daysLeft === 1 ? "" : "s"}`} tone={daysLeft !== null && daysLeft < 2 ? "red" : "plain"} sub={`Selling ${s.dailyKg} kg a day`} /></Link>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <div className="col-span-2 lg:col-span-1">
-          <Stat
-            tone="green"
-            label={`Profit ${periodLabel} (after all costs)`}
-            value={inr(period.profit)}
-            sub={change !== null ? `${change >= 0 ? "▲" : "▼"} ${Math.abs(Math.round(change))}% vs last month` : `${period.orders} orders`}
-          />
-        </div>
-        <Stat label="Sales" value={inr(period.sales)} sub={`${period.orders} orders`} />
-        <Stat label="Peeled garlic sold" value={kg(period.kg)} sub={period.kg ? `Avg ${inr(period.sales / period.kg)} per kg` : "—"} />
-        <div className="col-span-2 lg:col-span-1">
-          <Stat label="You keep from every ₹100" value={inr(keepPer100)} sub="After garlic, packing, rent" />
-        </div>
-      </div>
-
-      {/* Phone quick buttons */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:hidden">
-        <QuickTile href="/orders/new" icon="plus" label="New order" yellow />
-        <QuickTile href="/deliveries" icon="deliveries" label="Deliveries" />
-        <QuickTile href="/dues" icon="dues" label={`To collect · ${inr(duesTotal)}`} />
-        <QuickTile href="/stock" icon="stock" label="Add purchase" />
-        <QuickTile href="/expenses" icon="expenses" label="Add expense" />
-        <QuickTile href="/calculator" icon="calculator" label="Calculator" />
-      </div>
-
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <HideableChart
-            id="home-weeks"
-            title="Sales and profit every week"
-            enabled={s.showGraphs}
-            summary={
-              weeks.length
-                ? `Best week: ${[...weeks].sort((a, b) => b.sales - a.sales)[0].label}, ${inr([...weeks].sort((a, b) => b.sales - a.sales)[0].sales)} sales.`
-                : "No sales yet this month."
-            }
-          >
-            <MoneyBars
-              data={weeks}
-              bars={[
-                { key: "sales", name: "Sales", color: "#a9cdb7" },
-                { key: "profit", name: "Profit", color: "#1f5a3d" },
-              ]}
-            />
-            <p className="mt-1 text-xs text-muted">This month. Profit counts each week&apos;s share of rent & bills.</p>
-          </HideableChart>
-        </div>
-        <div className="flex flex-col gap-4">
-          <Card>
-            <CardTitle right={<Link href="/stock" className="text-sm font-semibold text-brand">Open stock</Link>}>Garlic in stock</CardTitle>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-ground p-3">
-                <div className="text-[13px] text-muted">Peeled, ready</div>
-                <div className={`text-2xl font-extrabold ${stock.peeled < s.lowStockKg ? "text-warn" : ""}`}>{kg(stock.peeled)}</div>
-              </div>
-              <div className="rounded-xl bg-ground p-3">
-                <div className="text-[13px] text-muted">Raw</div>
-                <div className="text-2xl font-extrabold">{kg(stock.raw)}</div>
-              </div>
-            </div>
-            <p className="mt-2 text-[13px] text-muted">
-              {kg(stock.raw)} raw gives about {kg(stock.raw * (1 - (stock.realWastage ?? s.wastagePct) / 100))} peeled
-            </p>
-          </Card>
-          <Card>
-            <CardTitle>Costs covered this month</CardTitle>
-            {noLoss === null ? (
-              <p className="text-sm text-loss">Your price is below your cost per kg, so you can&apos;t cover rent at this price.</p>
-            ) : (
-              <>
-                <p className="text-sm text-ink-2">
-                  Sell <b>{kg(Math.ceil(noLoss))}</b> to cover rent, bills and garlic. Sold {kg(month.kg)}.
-                </p>
-                <div className="my-2 h-2.5 rounded-full bg-line">
-                  <div className="h-full rounded-full bg-brand-mid" style={{ width: `${Math.min(100, noLoss > 0 ? (month.kg / noLoss) * 100 : 100)}%` }} />
-                </div>
-                <p className={`text-sm font-semibold ${month.kg >= noLoss ? "text-gain" : "text-warn"}`}>
-                  {month.kg >= noLoss ? "Done. Every kg now is profit." : `${kg(Math.ceil(noLoss - month.kg))} more to go.`}
-                </p>
-              </>
-            )}
-          </Card>
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardTitle right={<Link href="/orders" className="text-sm font-semibold text-brand">All orders</Link>}>Latest orders</CardTitle>
-          {latest.length === 0 ? (
-            <Empty>
-              No orders yet. <Link href="/orders/new" className="font-semibold text-brand underline">Make your first order</Link>
-            </Empty>
-          ) : (
-            <>
-            <div className="flex flex-col lg:hidden">
-              {latest.map((o) => {
-                const t = orderTotals(o);
-                return (
-                  <Link key={o.id} href={`/orders/${o.id}`} className="flex items-center justify-between gap-3 border-t border-line-soft py-2.5 first:border-t-0">
-                    <div>
-                      <div className="font-semibold">{o.customer.name}</div>
-                      <div className="text-[13px] text-muted">{shortDate(o.date)} · {o.kg} kg × {inr(o.rate)}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-bold">{inr(t.sale)}</div>
-                      <div className={`text-[13px] font-semibold ${t.profit < 0 ? "text-loss" : "text-gain"}`}>{t.profit >= 0 ? "+" : ""}{inr(t.profit)}</div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-            <div className="-mx-2 hidden overflow-x-auto lg:block">
-              <table className="tbl min-w-[520px]">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Customer</th>
-                    <th>Garlic</th>
-                    <th className="r">Amount</th>
-                    <th className="r">Profit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {latest.map((o) => {
-                    const t = orderTotals(o);
-                    return (
-                      <tr key={o.id}>
-                        <td>{shortDate(o.date)}</td>
-                        <td>
-                          <Link href={`/orders/${o.id}`} className="font-semibold hover:underline">{o.customer.name}</Link>{" "}
-                          <span className="text-muted">· {o.customer.type}</span>
-                        </td>
-                        <td>{o.kg} kg × {inr(o.rate)}</td>
-                        <td className="r">{inr(t.sale)}</td>
-                        <td className={`r font-semibold ${t.profit < 0 ? "text-loss" : "text-gain"}`}>
-                          {t.profit >= 0 ? "+" : ""}{inr(t.profit)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
-        </Card>
-        <Card>
-          <CardTitle>Needs your attention</CardTitle>
-          {alerts.length === 0 ? (
-            <p className="text-sm text-gain">All good. Nothing needs you right now.</p>
+      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-2">
+        <Section title={toDeliver.length ? `Deliver by tomorrow: ${kg(deliverKg)}` : "Deliver by tomorrow"} right={<Link href="/deliveries" className="text-[15px] font-medium text-brand hover:underline">All deliveries</Link>}>
+          {toDeliver.length === 0 ? (
+            <Empty>Nothing left to deliver. <Link href="/orders/new" className={link}>Write a new order</Link></Empty>
           ) : (
             <ul>
-              {alerts.slice(0, 7).map((a, i) => (
-                <li key={i} className="flex gap-3 border-t border-line-soft py-3 text-sm first:border-t-0 first:pt-0">
-                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${a.tone === "red" ? "bg-loss" : "bg-[#d9a21b]"}`} />
-                  <div>{a.node}</div>
+              {toDeliver.slice(0, 6).map(({ o, c }) => (
+                <li key={o.id}>
+                  <Link href={`/orders/${o.id}`} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2.5 hover:bg-ground">
+                    <span><b>{c.name}</b> <span className={o.deliveryDate < today ? "text-loss" : "text-muted"}>{o.deliveryDate < today ? `due ${shortDate(o.deliveryDate)}` : o.deliveryDate === today ? "today" : "tomorrow"}</span></span>
+                    <span className="whitespace-nowrap font-semibold">{kg(o.kg)}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
-      </div>
-    </div>
-  );
-}
+          {toDeliver.length > 6 && <p className="pt-2 text-[15px] text-muted">and {toDeliver.length - 6} more</p>}
+        </Section>
 
-function QuickTile({ href, icon, label, yellow }: { href: string; icon: string; label: string; yellow?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={`flex min-h-[84px] flex-col gap-2 rounded-2xl border p-3.5 text-[15px] font-semibold ${
-        yellow ? "border-amber bg-warn-soft" : "border-line bg-white"
-      }`}
-    >
-      <span className="text-brand"><Icon name={icon} size={26} /></span>
-      {label}
-    </Link>
+        <Section title="To do">
+          {todo.length === 0 ? (
+            <Empty>Nothing needs you right now.</Empty>
+          ) : (
+            <ul>
+              {todo.slice(0, 6).map((t, i) => (
+                <li key={i} className={`border-b border-line-soft py-2.5 ${t.red ? "text-loss" : ""}`}>{t.node}</li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+
+      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
+        <Section title="Profit" className="lg:col-span-2" right={<Link href="/profit" className="text-[15px] font-medium text-brand hover:underline">Full profit page</Link>}>
+          <div className="pick mb-3 mt-1">
+            <ChipLink href="/?p=today" on={p === "today"}>Today</ChipLink>
+            <ChipLink href="/?p=week" on={p === "week"}>This week</ChipLink>
+            <ChipLink href="/?p=month" on={p === "month"}>This month</ChipLink>
+          </div>
+          <Sum label={`Sales, ${kg(period.kg)}`} value={period.sales} />
+          <Sum label={period.spoilage > 0 ? "Garlic, with spoiled" : "Garlic"} value={period.garlic + period.spoilage} sign="−" />
+          <Sum label="Labour and packing" value={period.labour + period.packing} sign="−" />
+          <Sum label="Delivery, paid by you" value={period.delivery} sign="−" />
+          <Sum label={period.fixedLabel} value={period.fixed} sign="−" />
+          <Sum total label={period.profit < 0 ? "Loss" : "Profit"} value={period.profit} />
+          {period.sales > 0 && <p className="mt-2 text-[15px] text-muted">{period.profit >= 0 ? `You keep ${inr((period.profit / period.sales) * 100)} from every ₹100 of sales.` : "Costs are higher than sales."}</p>}
+        </Section>
+        <div className="lg:col-span-3">
+          <HideableChart id="home-weeks" title="Sales and profit by week, this month" enabled={s.showGraphs} summary={weeks.length ? weeks.map((w) => `${w.label}: ${inr(w.profit)}`).join(", ") : "No sales yet this month."}>
+            <MoneyBars data={weeks} height={280} bars={[{ key: "sales", name: "Sales", color: "#b4bac2" }, { key: "profit", name: "Profit", color: "#1f3fa8" }]} />
+          </HideableChart>
+        </div>
+      </div>
+
+      <Section title="Latest orders" right={<Link href="/orders" className="text-[15px] font-medium text-brand hover:underline">All orders</Link>}>
+        {latest.length === 0 ? (
+          <Empty>No orders yet. <Link href="/orders/new" className={link}>Write your first order</Link></Empty>
+        ) : (
+          <table className="tbl">
+            <thead><tr><th>Date</th><th>Customer</th><th className="r hidden sm:table-cell">Kg</th><th className="r hidden sm:table-cell">Rate</th><th className="r">Amount</th><th className="r">Profit</th></tr></thead>
+            <tbody>
+              {latest.map((o) => {
+                const t = orderTotals(o);
+                return (
+                  <tr key={o.id}>
+                    <td className="whitespace-nowrap">{shortDate(o.date)}</td>
+                    <td><Link href={`/orders/${o.id}`} className="font-semibold hover:underline">{o.customer.name}</Link></td>
+                    <td className="r hidden sm:table-cell">{o.kg}</td>
+                    <td className="r hidden sm:table-cell">{inr(o.rate)}</td>
+                    <td className="r">{inr(t.sale)}</td>
+                    <td className={`r font-semibold ${t.profit < 0 ? "text-loss" : ""}`}>{inr(t.profit)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </Section>
+    </div>
   );
 }

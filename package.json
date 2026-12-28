@@ -6,10 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsx --conditions=react-server --test tests/costing.test.ts tests/closing.test.ts",
+    "demo:seed": "tsx --conditions=react-server scripts/seed-demo.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@fontsource-variable/anek-latin": "^6.0.1",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",

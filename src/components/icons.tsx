@@ -42,6 +42,8 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
     </>
   ),
+  health: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  closing: <path d="M12 3v3M5 6h14M5 6l-3 7h6zM19 6l-3 7h6zM12 6v14M7 20h10" />,
   plus: <path d="M12 5v14M5 12h14" />,
   back: <path d="M15 5l-7 7 7 7" />,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,

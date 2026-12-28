@@ -17,19 +17,13 @@ export default async function LoginPage() {
   const s = await getSettings();
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-ground px-4 py-10">
-      <div className="w-full max-w-[420px]">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" width={56} height={56} className="rounded-2xl" />
-          </div>
-          <h1 className="text-2xl font-extrabold">{firstRun ? "Welcome to Garlic Books" : s.businessName}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {firstRun ? "Create your owner account. You only do this once." : "Log in to continue"}
-          </p>
-        </div>
-        <div className="card">
+    <div className="flex min-h-dvh">
+      <div className="spine w-5 shrink-0 sm:w-12" aria-hidden="true" />
+      <div className="flex flex-1 items-start px-6 pt-[14vh] sm:px-16 lg:px-28">
+      <div className="w-full max-w-[400px] pb-10">
+        <h1 className="text-[38px] font-bold leading-[1.05]">{firstRun ? "Garlic Books" : s.businessName}</h1>
+        <p className="mb-7 mt-2 text-muted">{firstRun ? "Create your owner account. You only do this once." : "Log in to open your books."}</p>
+        <div className="card !pt-5">
           {firstRun ? (
             <ActionForm action={setupOwner} className="flex flex-col gap-4" resetOnSuccess={false}>
               <Input label="Your name" name="name" autoComplete="name" />
@@ -46,7 +40,8 @@ export default async function LoginPage() {
             </ActionForm>
           )}
         </div>
-        <p className="mt-4 text-center text-xs text-muted">Same login works on your laptop and your phone.</p>
+        <p className="mt-4 text-[14px] text-muted">Same login works on your laptop and your phone.</p>
+      </div>
       </div>
     </div>
   );
@@ -67,7 +62,7 @@ function Input({
 }) {
   return (
     <div>
-      <label htmlFor={name} className="mb-1.5 block text-[13px] font-medium text-muted">
+      <label htmlFor={name} className="mb-1 block text-[14px] font-medium text-ink-2">
         {label}
       </label>
       <input id={name} name={name} type={type} required={name !== "business"} defaultValue={defaultValue} autoComplete={autoComplete} className="inp" />

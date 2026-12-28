@@ -6,17 +6,17 @@ import { requireUser } from "@/lib/auth";
 import { orderTotals } from "@/lib/calc";
 import { addDays, longDay, shortDate, startOfWeek, todayIST } from "@/lib/dates";
 import { inr, kg, prettyPhone, waShare } from "@/lib/format";
-import { stockLevels } from "@/lib/queries";
+import { currentCosts, stockLevels } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
 import { QuickAction } from "@/components/action-form";
 import { ChipLink, Empty, PageHeader, Stat, TypeTag, btnSmall } from "@/components/ui";
 import { setDeliveryStatus } from "../actions";
 
 const NEXT: Record<string, { label: string; next: string; cls: string }> = {
-  to_pack: { label: "To pack · tap when packed", next: "packed", cls: "border-[#d9d4c7] bg-white text-ink" },
-  packed: { label: "Packed · tap when out", next: "out", cls: "border-amber bg-warn-soft text-[#7a4a00]" },
-  out: { label: "Out for delivery · tap when done", next: "delivered", cls: "border-[#a9c6e6] bg-[#e3eefa] text-[#1e4c7a]" },
-  delivered: { label: "Delivered ✓ (tap to undo)", next: "to_pack", cls: "border-brand bg-brand text-white" },
+  to_pack: { label: "To pack · tap when packed", next: "packed", cls: "border-brand bg-white text-brand" },
+  packed: { label: "Packed · tap when out", next: "out", cls: "border-brand bg-brand-soft text-brand" },
+  out: { label: "Out for delivery · tap when done", next: "delivered", cls: "border-brand bg-brand text-white" },
+  delivered: { label: "Delivered ✓ (tap to undo)", next: "to_pack", cls: "border-line bg-white text-muted" },
 };
 const PAY: Record<string, string> = { paid: "Paid", later: "Pay later", part: "Part paid" };
 
@@ -46,6 +46,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
     .where(and(lte(orders.deliveryDate, addDays(today, -1)), sql`${orders.deliveryStatus} <> 'delivered'`));
   const s = await getSettings();
   const stock = await stockLevels();
+  const costs = await currentCosts(s);
   const pending = rows.filter((r) => r.o.deliveryStatus === "to_pack");
   const pendingKg = pending.reduce((a, r) => a + r.o.kg, 0);
   const totalKg = rows.reduce((a, r) => a + r.o.kg, 0);
@@ -71,7 +72,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         title="Deliveries"
         sub={label}
         right={
-          <div className="flex flex-wrap gap-2">
+          <div className="pick">
             <ChipLink href="/deliveries?d=today" on={d === "today"}>Today</ChipLink>
             <ChipLink href="/deliveries?d=tomorrow" on={d === "tomorrow"}>Tomorrow</ChipLink>
             <ChipLink href="/deliveries?d=week" on={d === "week"}>This week</ChipLink>
@@ -79,18 +80,18 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
           </div>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="figures">
         <Stat label="Garlic to deliver" value={kg(totalKg)} sub={`${rows.length} orders · ${packets} packets`} />
         <Stat label="Peeled stock now" value={kg(Math.max(0, stock.peeled))} sub={`Raw: ${kg(stock.raw)}`} />
         {short > 0 ? (
-          <Stat tone="red" label="Short" value={kg(short)} valueClass="text-loss" sub={`Peel about ${kg(Math.ceil(short / (1 - (stock.realWastage ?? s.wastagePct) / 100)))} raw`} />
+          <Stat tone="red" label="Short" value={kg(short)} valueClass="text-loss" sub={`Give about ${kg(Math.ceil(short / (costs.ratioPct / 100)))} raw`} />
         ) : (
           <Stat label="Still to pack" value={kg(pendingKg)} sub={`${pending.length} orders`} />
         )}
         <Stat label="Delivered" value={`${done} of ${rows.length}`} sub="Tap the status to move it on" />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
         <div className="flex flex-col gap-3 lg:col-span-2">
           {rows.length === 0 && <Empty>No deliveries for this day. New orders show up here by their delivery date.</Empty>}
           {rows.map(({ o, c }, i) => {
@@ -98,24 +99,24 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             const t = orderTotals(o);
             const collect = Math.max(0, t.sale - o.amountPaid);
             return (
-              <div key={o.id} className="card flex flex-col gap-3 !p-4">
+              <div key={o.id} className="flex flex-col gap-3 border-b border-line pb-5 pt-1">
                 <div className="flex items-start gap-3">
-                  <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eef0ec] font-bold sm:flex">{i + 1}</div>
+                  <div className="hidden w-6 shrink-0 text-muted sm:block">{i + 1}</div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold">
                       {c.name} <TypeTag>{c.type}</TypeTag>
                     </div>
                     <div className="text-sm text-ink-2">{c.address || "No address saved"}</div>
-                    <div className="text-[13px] text-muted">
+                    <div className="text-[14px] text-muted">
                       {prettyPhone(c.phone)} · {PAY[o.payStatus]}
                       {collect > 0 && <b className="text-warn"> · collect {inr(collect)}</b>}
                       {d === "week" || d === "late" ? ` · ${shortDate(o.deliveryDate)}` : ""}
                     </div>
-                    {o.notes && <div className="text-[13px] text-ink-2">Note: {o.notes}</div>}
+                    {o.notes && <div className="text-[14px] text-ink-2">Note: {o.notes}</div>}
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="text-xl font-extrabold">{o.kg} kg</div>
-                    <div className="text-[13px] text-muted">{inr(t.sale)}</div>
+                    <div className="text-xl font-bold">{o.kg} kg</div>
+                    <div className="text-[14px] text-muted">{inr(t.sale)}</div>
                   </div>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -132,15 +133,15 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             );
           })}
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-9">
           <div className="card">
-            <h2 className="mb-2 text-[17px] font-bold">Packing list</h2>
+            <h2 className="mb-2 text-[19px] font-bold leading-snug">Packing list</h2>
             <div className="flex justify-between border-b border-line-soft py-2.5"><span>{s.packetSizeKg} kg packets</span><b>{packets}</b></div>
             <div className="flex justify-between border-b border-line-soft py-2.5"><span>Pouches needed</span><b>{packets}</b></div>
             <div className="flex justify-between py-2.5"><span>Stickers needed</span><b>{packets}</b></div>
           </div>
           <div className="card">
-            <h2 className="text-[17px] font-bold">Send to delivery boy</h2>
+            <h2 className="text-[19px] font-bold leading-snug">Send to delivery boy</h2>
             <p className="mb-3 mt-1 text-sm text-muted">One WhatsApp message with every address, kg, phone number and cash to collect.</p>
             <a href={waShare(listText)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
               Share list on WhatsApp

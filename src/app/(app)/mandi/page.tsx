@@ -5,7 +5,8 @@ import { requireOwner } from "@/lib/auth";
 import { maxMandiRate, peeledCostPerKg, rawCostPerKg } from "@/lib/calc";
 import { addDays, endOfMonth, shortDate, startOfMonth, todayIST } from "@/lib/dates";
 import { inr } from "@/lib/format";
-import { getSettings, packingCost } from "@/lib/settings";
+import { currentCosts } from "@/lib/queries";
+import { getSettings } from "@/lib/settings";
 import { ActionForm, QuickAction, SubmitButton } from "@/components/action-form";
 import { HideableChart, MoneyBars } from "@/components/charts";
 import { Empty, PageHeader, Stat } from "@/components/ui";
@@ -15,6 +16,7 @@ export default async function MandiPage() {
   await requireOwner();
   const s = await getSettings();
   const today = todayIST();
+  const costs = await currentCosts(s);
   const db = await getDb();
   const rates = await db.select().from(mandiRates).where(gte(mandiRates.date, addDays(today, -60))).orderBy(desc(mandiRates.date), desc(mandiRates.id));
   const monthBuys = await db
@@ -43,7 +45,7 @@ export default async function MandiPage() {
   const compare = [...latestPerMandi.values()]
     .map((r) => {
       const transport = r.transport || s.transportPerKg;
-      const peeled = peeledCostPerKg(rawCostPerKg(r.rate, s.mandiTaxPct, transport), s.wastagePct);
+      const peeled = peeledCostPerKg(rawCostPerKg(r.rate, s.mandiTaxPct, transport), costs.lossPct);
       return { ...r, transport, peeled };
     })
     .sort((a, b) => a.peeled - b.peeled);
@@ -55,8 +57,8 @@ export default async function MandiPage() {
   const limit = maxMandiRate({
     sellPrice: s.usualPrice,
     marginPct: s.targetMarginPct,
-    extraPerKg: packingCost(s) + s.labourPerKg,
-    wastagePct: s.wastagePct,
+    extraPerKg: costs.packing + costs.labour,
+    wastagePct: costs.lossPct,
     transportPerKg: s.transportPerKg,
     taxPct: s.mandiTaxPct,
   });
@@ -65,14 +67,14 @@ export default async function MandiPage() {
   return (
     <div>
       <PageHeader title="Mandi rates" sub="Note the rate each time you go or call. Over time you see when garlic is cheap." />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="figures">
         <Stat label={latestMain ? `Latest · ${latestMain.mandi}` : "Latest rate"} value={latestMain ? `${inr(latestMain.rate)}/kg` : "—"} sub={latestMain ? shortDate(latestMain.date) : "No rates yet"} />
         <Stat label="Lowest this month" value={lowest ? `${inr(lowest.rate)}/kg` : "—"} valueClass="text-gain" sub={lowest ? `${shortDate(lowest.date)} · ${lowest.mandi}` : " "} />
         <Stat label="Your average buy" value={avgBuy ? `${inr(avgBuy)}/kg` : "—"} sub={`${Math.round(buyKg)} kg this month`} />
-        <Stat tone="green" label={`Highest you can pay for ${s.targetMarginPct}%`} value={limit > 0 ? `${inr(limit, 2)}/kg` : "—"} sub={`At ${inr(s.usualPrice)} selling price`} />
+        <Stat label={`Highest you can pay for ${s.targetMarginPct}%`} value={limit > 0 ? `${inr(limit, 2)}/kg` : "—"} sub={`At ${inr(s.usualPrice)} selling price`} />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <HideableChart
             id="mandi-rates"
@@ -81,43 +83,43 @@ export default async function MandiPage() {
             summary={series.length ? series.map((x) => `${x.label} ${inr(x.rate)}`).join(" · ") : "No rates yet."}
           >
             {series.length ? (
-              <MoneyBars data={series} bars={[{ key: "rate", name: "Rate", color: "#a9cdb7" }]} refLine={limit > 0 ? { y: Math.round(limit * 100) / 100, label: `Your limit ${inr(limit)}` } : undefined} />
+              <MoneyBars data={series} bars={[{ key: "rate", name: "Rate", color: "#9aa1aa" }]} refLine={limit > 0 ? { y: Math.round(limit * 100) / 100, label: `Your limit ${inr(limit)}` } : undefined} />
             ) : (
               <Empty>Save a few rates and the graph appears here.</Empty>
             )}
           </HideableChart>
         </div>
-        <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="flex flex-col gap-9 lg:col-span-2">
           <div className="card">
-            <h2 className="mb-3 text-[17px] font-bold">Note today&apos;s rate</h2>
+            <h2 className="mb-3 text-[19px] font-bold leading-snug">Note today&apos;s rate</h2>
             <ActionForm action={addMandiRate} className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="m-mandi" className="mb-1.5 block text-[13px] font-medium text-muted">Mandi</label>
+                  <label htmlFor="m-mandi" className="mb-1 block text-[14px] font-medium text-ink-2">Mandi</label>
                   <input id="m-mandi" name="mandi" className="inp" list="mandis" defaultValue={main ?? ""} required />
                   <datalist id="mandis">{[...counts.keys()].map((m) => <option key={m} value={m} />)}</datalist>
                 </div>
                 <div>
-                  <label htmlFor="m-rate" className="mb-1.5 block text-[13px] font-medium text-muted">Rate (₹/kg)</label>
+                  <label htmlFor="m-rate" className="mb-1 block text-[14px] font-medium text-ink-2">Rate (₹/kg)</label>
                   <input id="m-rate" name="rate" type="number" step="0.01" min="0" inputMode="decimal" className="inp" required />
                 </div>
                 <div>
-                  <label htmlFor="m-tr" className="mb-1.5 block text-[13px] font-medium text-muted">Transport (₹/kg)</label>
+                  <label htmlFor="m-tr" className="mb-1 block text-[14px] font-medium text-ink-2">Transport (₹/kg)</label>
                   <input id="m-tr" name="transportPerKg" type="number" step="0.01" min="0" inputMode="decimal" className="inp" defaultValue={s.transportPerKg} />
                 </div>
                 <div>
-                  <label htmlFor="m-date" className="mb-1.5 block text-[13px] font-medium text-muted">Date</label>
+                  <label htmlFor="m-date" className="mb-1 block text-[14px] font-medium text-ink-2">Date</label>
                   <input id="m-date" name="date" type="date" className="inp" defaultValue={today} />
                 </div>
               </div>
               <SubmitButton>Save rate</SubmitButton>
             </ActionForm>
           </div>
-          <div className="card !px-0 !pb-1">
-            <h2 className="px-[18px] text-[17px] font-bold">Which mandi is cheaper?</h2>
-            <p className="mb-2 px-[18px] text-[13px] text-muted">Real cost of 1 kg peeled, with {s.mandiTaxPct}% tax, transport and {s.wastagePct}% wastage</p>
+          <div className="card">
+            <h2 className="text-[19px] font-bold leading-snug">Which mandi is cheaper?</h2>
+            <p className="mb-2 text-[14px] text-muted">Real cost of 1 kg peeled, with {s.mandiTaxPct}% tax, transport and {costs.lossPct.toFixed(1)}% real loss</p>
             {compare.length === 0 ? (
-              <p className="px-[18px] pb-4 text-sm text-muted">Add rates from two or more mandis to compare.</p>
+              <p className="pb-4 text-sm text-muted">Add rates from two or more mandis to compare.</p>
             ) : (
               <table className="tbl">
                 <thead><tr><th>Mandi</th><th className="r">Rate</th><th className="r">Transport</th><th className="r">Peeled cost</th></tr></thead>
@@ -138,8 +140,8 @@ export default async function MandiPage() {
       </div>
 
       {rates.length > 0 && (
-        <div className="card mt-4 !px-0 !pb-1">
-          <h2 className="mb-2 px-[18px] text-[17px] font-bold">Rates you noted</h2>
+        <div className="card mt-4">
+          <h2 className="mb-2 text-[19px] font-bold leading-snug">Rates you noted</h2>
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead><tr><th>Date</th><th>Mandi</th><th className="r">Rate</th><th className="r">Transport</th><th /></tr></thead>
@@ -150,7 +152,7 @@ export default async function MandiPage() {
                     <td>{r.mandi}</td>
                     <td className="r">{inr(r.rate)}</td>
                     <td className="r">{inr(r.transportPerKg)}</td>
-                    <td className="r"><QuickAction action={deleteMandiRate} hidden={{ id: r.id }} className="text-[13px] text-muted underline">Delete</QuickAction></td>
+                    <td className="r"><QuickAction action={deleteMandiRate} hidden={{ id: r.id }} className="text-[14px] text-muted underline">Delete</QuickAction></td>
                   </tr>
                 ))}
               </tbody>

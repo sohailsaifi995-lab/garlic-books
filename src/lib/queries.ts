@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
+  closings,
   customers,
   expenses,
   orders,
@@ -12,8 +13,10 @@ import {
   type Customer,
   type Order,
 } from "@/db/schema";
-import { orderTotals } from "./calc";
+import { orderTotals, peeledCostPerKg } from "./calc";
+import { costFromLots, peelStats, takeLots, type Lot } from "./costing";
 import {
+  shortDate,
   addDays,
   addMonths,
   daysBetween,
@@ -30,19 +33,75 @@ export function orderProfit(o: Order) {
   return orderTotals(o);
 }
 
-/** Cost per kg used for a new order: latest purchase's peeled cost + packing + labour. */
+const peeledEq = (lots: Lot[], keep: number): Lot[] => lots.map((l) => ({ ...l, kg: l.kg * keep }));
+
+/** Stock since the last closing, purchase by purchase, oldest first. */
+export async function stockLots(s: AppSettings, to = "9999-12-31") {
+  const db = await getDb();
+  const [last] = await db.select().from(closings).orderBy(desc(closings.toDate)).limit(1);
+  const after = last?.toDate ?? "0001-01-01";
+  const buys = await db.select().from(purchases).where(and(gt(purchases.date, after), lte(purchases.date, to))).orderBy(asc(purchases.date), asc(purchases.id));
+  const adj = await db.select().from(stockAdjustments).where(and(gt(stockAdjustments.date, after), lte(stockAdjustments.date, to)));
+  const added = (kind: string) => adj.filter((a) => a.kind === kind && a.kg > 0).reduce((x, a) => x + a.kg, 0);
+  const one = (kg: number, value: number): Lot[] => (kg > 0 ? [{ label: "Earlier stock", kg, value }] : []);
+  // Stock found by a correction joins the oldest lot: more kg, same money.
+  const grow = (lots: Lot[], kg: number): Lot[] => (kg <= 0 ? lots : lots.length ? [{ ...lots[0], kg: lots[0].kg + kg }, ...lots.slice(1)] : one(kg, 0));
+
+  const bought: Lot[] = buys.map((p) => ({ label: `${shortDate(p.date)}${p.mandi ? ` · ${p.mandi}` : ""}`, kg: p.rawKg, value: p.total }));
+  let raw = last ? (last.rawLots ?? one(last.closingRawKg, last.closingRawValue)) : [];
+  let peeled = last ? (last.peeledLots ?? one(last.closingPeeledKg, last.closingPeeledGarlic)) : [];
+  let labour = last?.closingPeeledLabour ?? 0;
+  if (last) {
+    raw = grow(raw, added("raw"));
+    peeled = grow(peeled, added("peeled"));
+  } else {
+    // Stock you already had before using the app is priced like your first purchase.
+    const rate = buys[0]?.rawCostPerKg ?? 0;
+    raw = one(added("raw"), added("raw") * rate);
+    peeled = one(added("peeled"), added("peeled") * peeledCostPerKg(rate, s.lossPct));
+    labour = added("peeled") * s.labourPerKg;
+  }
+  return { last: last ?? null, raw, bought, peeled, labour, removed: (kind: string) => -adj.filter((a) => a.kind === kind && a.kg < 0).reduce((x, a) => x + a.kg, 0) };
+}
+
+/**
+ * Cost per kg for the next order. The oldest stock goes first; when it ends, the next purchase's rate starts.
+ * It is an estimate until the week is closed, because the real loss is only known then.
+ */
 export async function currentCosts(s: AppSettings) {
   const db = await getDb();
-  const last = await db.select().from(purchases).orderBy(desc(purchases.date), desc(purchases.id)).limit(1);
-  const garlic = last[0]?.peeledCostPerKg ?? 0;
+  const stock = await stockLots(s);
+  const closed = stock.last;
+  const recent = peelStats(await recentBatches());
+  const useReal = recent.returned > 0; // old entries never recorded returned garlic
+  const lossPct = closed && closed.peeledKg > 0 ? closed.lossPct : ((useReal ? recent.lossPct : null) ?? s.lossPct);
+  const ratioPct = closed && closed.ratioPct > 0 ? closed.ratioPct : ((useReal ? recent.ratioPct : null) ?? s.peelRatioPct);
+  const keep = 1 - lossPct / 100;
+  const all = [...stock.peeled, ...peeledEq([...stock.raw, ...stock.bought], keep)];
+  const [sold] = await db.select({ kg: sql<number>`coalesce(sum(${orders.kg}),0)` }).from(orders).where(gt(orders.date, closed?.toDate ?? "0001-01-01"));
+  const [, lots] = takeLots(all, Number(sold.kg) + stock.removed("peeled") + stock.removed("raw") * keep);
+  const [lastBuy] = await db.select().from(purchases).orderBy(desc(purchases.date), desc(purchases.id)).limit(1);
+  // Nothing left: use the newest purchase.
+  const priced = lots.length ? lots : lastBuy ? [{ label: "Last purchase", kg: 0.001, value: 0.001 * peeledCostPerKg(lastBuy.rawCostPerKg, lossPct) }] : [];
+  const garlic = costFromLots(priced, 1);
+  const labour = closed && closed.labourPerKg > 0 ? closed.labourPerKg : s.labourPerKg;
   const packing = packingCost(s);
   return {
     garlic,
     packing,
-    labour: s.labourPerKg,
-    total: garlic + packing + s.labourPerKg,
-    hasPurchase: last.length > 0,
+    labour,
+    total: garlic + packing + labour,
+    lots: priced,
+    lossPct,
+    ratioPct,
+    closedTo: closed?.toDate ?? null,
+    hasPurchase: !!lastBuy,
   };
+}
+
+async function recentBatches() {
+  const db = await getDb();
+  return db.select().from(peelBatches).orderBy(desc(peelBatches.date), desc(peelBatches.id)).limit(10);
 }
 
 export async function stockLevels() {
@@ -50,7 +109,8 @@ export async function stockLevels() {
   const [p] = await db.select({ raw: sql<number>`coalesce(sum(${purchases.rawKg}),0)` }).from(purchases);
   const [b] = await db
     .select({
-      raw: sql<number>`coalesce(sum(${peelBatches.rawKg}),0)`,
+      // unpeeled garlic that came back is still in raw stock
+      raw: sql<number>`coalesce(sum(${peelBatches.rawKg} - ${peelBatches.returnedKg}),0)`,
       peeled: sql<number>`coalesce(sum(${peelBatches.peeledKg}),0)`,
     })
     .from(peelBatches);
@@ -62,16 +122,9 @@ export async function stockLevels() {
   const adjRaw = Number(adj.find((a) => a.kind === "raw")?.kg ?? 0);
   const adjPeeled = Number(adj.find((a) => a.kind === "peeled")?.kg ?? 0);
 
-  const recent = await db.select().from(peelBatches).orderBy(desc(peelBatches.date), desc(peelBatches.id)).limit(5);
-  const rRaw = recent.reduce((a, x) => a + x.rawKg, 0);
-  const rPeeled = recent.reduce((a, x) => a + x.peeledKg, 0);
-  const realWastage = rRaw > 0 ? (1 - rPeeled / rRaw) * 100 : null;
-
   return {
     raw: Number(p.raw) - Number(b.raw) + adjRaw,
     peeled: Number(b.peeled) - Number(o.kg) + adjPeeled,
-    realWastage,
-    batchesCounted: recent.length,
   };
 }
 
@@ -140,6 +193,8 @@ export type PnL = {
   packing: number;
   labour: number;
   delivery: number;
+  spoilage: number;
+  estimated: number; // orders whose cost is not final yet
   fixed: number;
   fixedLabel: string;
   profit: number;
@@ -191,7 +246,14 @@ export async function profitBetween(from: string, to: string): Promise<PnL> {
     }
     fixedLabel = "Rent & bills (share for these days)";
   }
-  const grossProfit = sales - garlic - packing - labour - delivery;
+  // Spoiled peeled garlic is booked on the day the week was closed.
+  const db = await getDb();
+  const [sp] = await db
+    .select({ v: sql<number>`coalesce(sum(${closings.spoilageCost}),0)` })
+    .from(closings)
+    .where(and(gte(closings.toDate, from), lte(closings.toDate, to)));
+  const spoilage = Number(sp.v);
+  const grossProfit = sales - garlic - packing - labour - delivery - spoilage;
   return {
     from,
     to,
@@ -202,6 +264,8 @@ export async function profitBetween(from: string, to: string): Promise<PnL> {
     packing,
     labour,
     delivery,
+    spoilage,
+    estimated: list.filter((o) => o.costStatus === "estimate").length,
     fixed,
     fixedLabel,
     grossProfit,
@@ -214,7 +278,7 @@ export async function profitBetween(from: string, to: string): Promise<PnL> {
 /** kg you must sell in a month to cover rent & bills. */
 export function noLossKg(p: PnL, fallbackPrice: number, fallbackVarCost: number): number | null {
   const price = p.kg > 0 ? p.sales / p.kg : fallbackPrice;
-  const variable = p.kg > 0 ? (p.garlic + p.packing + p.labour + p.delivery) / p.kg : fallbackVarCost;
+  const variable = p.kg > 0 ? (p.garlic + p.packing + p.labour + p.delivery + p.spoilage) / p.kg : fallbackVarCost;
   const margin = price - variable;
   if (margin <= 0) return null;
   return p.fixed / margin;

@@ -29,8 +29,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   return (
     <div>
       <PageHeader title={c.name} back={{ href: "/customers", label: "Customers" }} sub={<TypeTag>{c.type}</TypeTag>} />
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4">
+      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+        <div className="flex flex-col gap-9">
           <div className="card flex flex-col gap-3">
             <div className="text-[15px]">
               {prettyPhone(c.phone)}
@@ -65,7 +65,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           ) : null}
 
           <div className="card">
-            <h2 className="mb-3 text-[17px] font-bold">Edit details</h2>
+            <h2 className="mb-3 text-[19px] font-bold leading-snug">Edit details</h2>
             <ActionForm action={updateCustomer} className="flex flex-col gap-3" resetOnSuccess={false}>
               <input type="hidden" name="id" value={c.id} />
               <Inp label="Name" name="name" value={c.name} />
@@ -73,7 +73,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <Inp label="Other phone" name="altPhone" value={c.altPhone} />
               <Inp label="Address" name="address" value={c.address} />
               <div>
-                <label htmlFor="type" className="mb-1.5 block text-[13px] font-medium text-muted">Type</label>
+                <label htmlFor="type" className="mb-1 block text-[14px] font-medium text-ink-2">Type</label>
                 <select id="type" name="type" defaultValue={c.type} className="inp">
                   {[...new Set([...s.customerTypes, c.type])].map((t) => <option key={t}>{t}</option>)}
                 </select>
@@ -84,11 +84,11 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 lg:col-span-2">
-          <div className="card !px-0 !pb-1">
-            <h2 className="mb-2 px-[18px] text-[17px] font-bold">Order history</h2>
+        <div className="flex flex-col gap-9 lg:col-span-2">
+          <div className="card">
+            <h2 className="mb-2 text-[19px] font-bold leading-snug">Order history</h2>
             {history.length === 0 ? (
-              <p className="px-[18px] pb-4 text-sm text-muted">No orders yet.</p>
+              <p className="pb-4 text-sm text-muted">No orders yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="tbl min-w-[520px]">
@@ -112,7 +112,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                           <td className="r">{inr(t.sale)}</td>
                           <td className={o.payStatus === "paid" ? "" : "font-semibold text-warn"}>{PAY[o.payStatus]}</td>
                           {owner && <td className={`r font-semibold ${t.profit < 0 ? "text-loss" : "text-gain"}`}>{t.profit >= 0 ? "+" : ""}{inr(t.profit)}</td>}
-                          <td className="r"><Link href={`/orders/${o.id}`} className="text-sm font-semibold text-brand">Bill</Link></td>
+                          <td className="r"><Link href={`/orders/${o.id}`} className="text-sm font-semibold text-brand hover:underline">Bill</Link></td>
                         </tr>
                       );
                     })}
@@ -122,8 +122,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             )}
           </div>
           {owner && pays.length > 0 && (
-            <div className="card !px-0 !pb-1">
-              <h2 className="mb-2 px-[18px] text-[17px] font-bold">Payments received later</h2>
+            <div className="card">
+              <h2 className="mb-2 text-[19px] font-bold leading-snug">Payments received later</h2>
               <table className="tbl">
                 <thead><tr><th>Date</th><th>How</th><th>Note</th><th className="r">Amount</th></tr></thead>
                 <tbody>
@@ -144,7 +144,7 @@ function Box({ label, value, cls = "" }: { label: string; value: string; cls?: s
   return (
     <div className="rounded-xl bg-white px-3 py-2.5 ring-1 ring-line">
       <div className="text-[12px] text-muted">{label}</div>
-      <div className={`text-[17px] font-bold ${cls}`}>{value}</div>
+      <div className={`text-[19px] font-bold leading-snug ${cls}`}>{value}</div>
     </div>
   );
 }
@@ -152,7 +152,7 @@ function Box({ label, value, cls = "" }: { label: string; value: string; cls?: s
 function Inp({ label, name, value }: { label: string; name: string; value: string }) {
   return (
     <div>
-      <label htmlFor={name} className="mb-1.5 block text-[13px] font-medium text-muted">{label}</label>
+      <label htmlFor={name} className="mb-1 block text-[14px] font-medium text-ink-2">{label}</label>
       <input id={name} name={name} defaultValue={value} className="inp" />
     </div>
   );

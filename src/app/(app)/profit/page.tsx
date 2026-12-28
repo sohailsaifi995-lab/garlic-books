@@ -13,7 +13,7 @@ import {
   todayIST,
 } from "@/lib/dates";
 import { inr, kg } from "@/lib/format";
-import { currentCosts, ensureRecurringExpenses, noLossKg, profitBetween, weeklySeries } from "@/lib/queries";
+import { currentCosts, ensureRecurringExpenses, expensesBetween, noLossKg, profitBetween, weeklySeries } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
 import { HideableChart, MoneyBars } from "@/components/charts";
 import { ChipLink, Notice, PageHeader, Stat, btnSmall } from "@/components/ui";
@@ -56,11 +56,14 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
   const keep = pnl.sales > 0 ? (pnl.profit / pnl.sales) * 100 : 0;
   const when = per === "week" ? `${shortDate(from)} – ${shortDate(to)}` : monthLabel(month);
 
+  const doubled = [...new Set((await expensesBetween(from, to)).map((e) => e.category))].filter((c) => c === "Labour salary" || c === "Packing material");
+
   const rows: [string, number][] = [
-    ["Garlic (after peeling wastage)", pnl.garlic],
+    ["Garlic (with skin & waste loss)", pnl.garlic],
     ["Packing (panni + sticker)", pnl.packing],
     ["Labour", pnl.labour],
-    ["Delivery", pnl.delivery],
+    ["Delivery, paid by you", pnl.delivery],
+    ["Spoiled peeled garlic", pnl.spoilage],
     [pnl.fixedLabel, pnl.fixed],
   ];
 
@@ -77,18 +80,19 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                 <Link href={`/profit?m=${addMonths(month, 1)}`} className={btnSmall} aria-label="Next month">›</Link>
               </>
             )}
+            <div className="pick">
             <ChipLink href="/profit?p=week" on={per === "week"}>This week</ChipLink>
             <ChipLink href="/profit" on={per === "month"}>Month</ChipLink>
+            </div>
           </div>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <div className="col-span-2 lg:col-span-1">
+      <div className="figures">
+        <div className="">
           <Stat
-            tone="green"
             label="You kept (profit)"
             value={inr(pnl.profit)}
-            sub={change !== null ? `${change >= 0 ? "▲" : "▼"} ${Math.abs(Math.round(change))}% vs last ${per}` : `${pnl.orders} orders`}
+            sub={change !== null && Math.abs(change) < 500 ? `${change >= 0 ? "▲" : "▼"} ${Math.abs(Math.round(change))}% vs last ${per}` : `${pnl.orders} orders`}
           />
         </div>
         <Stat label="From every ₹100 of sales" value={inr(keep)} sub="is yours to keep" />
@@ -108,18 +112,20 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         />
       </div>
 
-      <div className="mb-4 grid items-start gap-4 lg:grid-cols-5">
+      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-5">
         <div className="card lg:col-span-2">
-          <h2 className="mb-2 text-[17px] font-bold">Where the money went</h2>
+          <h2 className="mb-2 text-[19px] font-bold leading-snug">Where the money went</h2>
           <Line label={`Money from sales (${kg(pnl.kg)})`} value={<b>{inr(pnl.sales)}</b>} first />
           {rows.map(([l, v]) => (
             <Line key={l} label={l} value={`− ${inr(v)}`} muted />
           ))}
-          <div className="mt-1 flex justify-between border-t-2 border-ink pt-2.5 text-[17px] font-bold">
+          <div className="sum total mt-1">
             <span>Profit</span>
-            <span className={pnl.profit < 0 ? "text-loss" : "text-gain"}>{inr(pnl.profit)}</span>
+            <span className={pnl.profit < 0 ? "text-loss" : ""}>{inr(pnl.profit)}</span>
           </div>
-          <Link href="/expenses" className="mt-3 inline-block text-sm font-semibold text-brand">See rent, bills & other expenses ›</Link>
+          {pnl.estimated > 0 && <p className="mt-2 text-[14px] text-warn">{pnl.estimated} order{pnl.estimated > 1 ? "s use" : " uses"} an estimated cost. <Link href="/closing" className="font-semibold underline">Close the week</Link> to make it final.</p>}
+          {doubled.length > 0 && <p className="mt-2 text-[14px] text-loss">Check Expenses: {doubled.join(" and ")} may be counted twice, because peeling labour and packing are already in each order.</p>}
+          <Link href="/expenses" className="mt-3 inline-block text-sm font-semibold text-brand hover:underline">See rent, bills & other expenses</Link>
         </div>
         <div className="lg:col-span-3">
           <HideableChart
@@ -128,16 +134,16 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             enabled={s.showGraphs}
             summary={weeks.map((w) => `${w.label}: ${inr(w.profit)}`).join(" · ")}
           >
-            <MoneyBars data={weeks} bars={[{ key: "profit", name: "Profit", color: "#2e7d52" }]} />
-            <p className="mt-1 text-xs text-muted">After each week&apos;s share of rent & bills.</p>
+            <MoneyBars data={weeks} bars={[{ key: "profit", name: "Profit", color: "#1f3fa8" }]} />
+            <p className="mt-1 text-[13px] text-muted">After each week&apos;s share of rent & bills.</p>
           </HideableChart>
         </div>
       </div>
 
-      <div className="mb-4 grid items-start gap-4 lg:grid-cols-2">
-        <div className="card !px-0 !pb-1">
-          <h2 className="px-[18px] text-[17px] font-bold">Profit by customer type</h2>
-          <p className="mb-2 px-[18px] text-[13px] text-muted">Before rent and bills</p>
+      <div className="mb-9 grid items-start gap-x-12 gap-y-9 lg:grid-cols-2">
+        <div className="card">
+          <h2 className="text-[19px] font-bold leading-snug">Profit by customer type</h2>
+          <p className="mb-2 text-[14px] text-muted">Before rent and bills</p>
           <table className="tbl">
             <thead><tr><th>Type</th><th className="r">Kg sold</th><th className="r">Profit</th><th className="r">Per kg</th></tr></thead>
             <tbody>
@@ -153,8 +159,8 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             </tbody>
           </table>
         </div>
-        <div className="card !px-0 !pb-1">
-          <h2 className="mb-2 px-[18px] text-[17px] font-bold">Profit from each customer</h2>
+        <div className="card">
+          <h2 className="mb-2 text-[19px] font-bold leading-snug">Profit from each customer</h2>
           <table className="tbl">
             <thead><tr><th>Customer</th><th className="r">Orders</th><th className="r">Profit</th></tr></thead>
             <tbody>
@@ -180,7 +186,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
               <Link href={`/orders/${o.id}`} className="underline">{o.customer.name}</Link> {o.kg} kg at {inr(o.rate)} ({inr(orderTotals(o).profit)})
             </span>
           ))}
-          . Small orders often lose money on delivery. Try a minimum order or charge for delivery.
+          . Small orders often lose money on delivery. You pay the delivery, so set a minimum order.
         </Notice>
       )}
     </div>

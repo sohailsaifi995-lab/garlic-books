@@ -47,19 +47,19 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
   return (
     <div>
       <PageHeader title="Money to collect" sub='Orders on "Pay later" or "Part paid" land here by themselves.' />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat tone="amber" label="Customers owe you" value={inr(total)} sub={`From ${dues.length} customer${dues.length === 1 ? "" : "s"}`} />
+      <div className="figures">
+        <Stat label="Customers owe you" value={inr(total)} sub={`From ${dues.length} customer${dues.length === 1 ? "" : "s"}`} />
         <Stat label="Late (over 30 days)" value={inr(lateTotal)} valueClass={lateTotal > 0 ? "text-loss" : ""} sub={late.map((d) => d.customer.name).join(", ") || "None"} />
-        <Stat label="Collected this month" value={inr(Number(collected.sum))} valueClass="text-gain" sub={`${Number(collected.n)} payments`} />
+        <Stat label="Old dues collected this month" value={inr(Number(collected.sum))} sub={`${Number(collected.n)} payments`} />
         <Stat label="You owe (mandi / suppliers)" value={inr(youOwe)} sub={`${suppliers.length} purchase${suppliers.length === 1 ? "" : "s"} not fully paid`} />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
-          <div className="card !px-0 !pb-1">
-            <h2 className="mb-2 px-[18px] text-[17px] font-bold">Who owes you</h2>
+      <div className="grid items-start gap-x-12 gap-y-9 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-9 lg:col-span-2">
+          <div className="card">
+            <h2 className="mb-2 text-[19px] font-bold leading-snug">Who owes you</h2>
             {dues.length === 0 ? (
-              <div className="px-[18px] pb-4"><Empty>Nobody owes you money right now.</Empty></div>
+              <div className="pb-4"><Empty>Nobody owes you money right now.</Empty></div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="tbl min-w-[600px]">
@@ -68,12 +68,12 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
                   </thead>
                   <tbody>
                     {dues.map((d) => (
-                      <tr key={d.customer.id} className={selected === d.customer.id ? "bg-[#f1f7f3]" : ""}>
+                      <tr key={d.customer.id} className={selected === d.customer.id ? "bg-ground" : ""}>
                         <td>
                           <Link href={`/customers/${d.customer.id}`} className="font-bold hover:underline">{d.customer.name}</Link>
-                          <div className="text-[13px] text-muted">{prettyPhone(d.customer.phone)} · {d.customer.type}</div>
+                          <div className="text-[14px] text-muted">{prettyPhone(d.customer.phone)} · {d.customer.type}</div>
                         </td>
-                        <td className="text-[13px]">{d.open.map((o) => `${shortDate(o.order.date)} · ${o.order.kg} kg`).join(", ")}</td>
+                        <td className="text-[14px]">{d.open.map((o) => `${shortDate(o.order.date)} · ${o.order.kg} kg`).join(", ")}</td>
                         <td className={`r font-bold ${d.waitingDays > 30 ? "text-loss" : ""}`}>{inr(d.owes)}</td>
                         <td className={d.waitingDays > 30 ? "font-semibold text-loss" : d.waitingDays >= s.reminderDays ? "font-semibold text-warn" : ""}>{d.waitingDays} days</td>
                         <td>
@@ -86,20 +86,20 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr><td className="font-bold">Total</td><td><br /></td><td className="r font-extrabold">{inr(total)}</td><td><br /></td><td><br /></td></tr>
+                    <tr><td className="font-bold">Total</td><td><br /></td><td className="r font-bold">{inr(total)}</td><td><br /></td><td><br /></td></tr>
                   </tfoot>
                 </table>
               </div>
             )}
-            <p className="px-[18px] py-3 text-[13px] text-muted">
+            <p className="py-3 text-[14px] text-muted">
               Customers who owe over {inr(s.creditLimit)} get a warning when you take their next order. Change this in Settings.
             </p>
           </div>
 
-          <div className="card !px-0 !pb-1">
-            <h2 className="mb-2 px-[18px] text-[17px] font-bold">You owe (mandi purchases not fully paid)</h2>
+          <div className="card">
+            <h2 className="mb-2 text-[19px] font-bold leading-snug">You owe (mandi purchases not fully paid)</h2>
             {suppliers.length === 0 ? (
-              <p className="px-[18px] pb-4 text-sm text-muted">All purchases are paid.</p>
+              <p className="pb-4 text-sm text-muted">All purchases are paid.</p>
             ) : (
               <table className="tbl">
                 <thead><tr><th>Date</th><th>Mandi</th><th className="r">Bill</th><th className="r">Still to pay</th><th /></tr></thead>
@@ -119,12 +119,12 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
           </div>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-9">
           <div className="card" id="pay">
-            <h2 className="mb-3 text-[17px] font-bold">Record a payment</h2>
+            <h2 className="mb-3 text-[19px] font-bold leading-snug">Record a payment</h2>
             <ActionForm action={recordPayment} className="flex flex-col gap-3" key={selected}>
               <div>
-                <label htmlFor="customerId" className="mb-1.5 block text-[13px] font-medium text-muted">Customer</label>
+                <label htmlFor="customerId" className="mb-1 block text-[14px] font-medium text-ink-2">Customer</label>
                 <select id="customerId" name="customerId" defaultValue={selected || ""} className="inp" required>
                   <option value="">Choose…</option>
                   {dues.length > 0 && (
@@ -139,16 +139,16 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="amount" className="mb-1.5 block text-[13px] font-medium text-muted">Amount got (₹)</label>
+                  <label htmlFor="amount" className="mb-1 block text-[14px] font-medium text-ink-2">Amount got (₹)</label>
                   <input id="amount" name="amount" type="number" step="1" min="1" inputMode="decimal" className="inp" defaultValue={dues.find((d) => d.customer.id === selected)?.owes.toFixed(0) ?? ""} required />
                 </div>
                 <div>
-                  <label htmlFor="date" className="mb-1.5 block text-[13px] font-medium text-muted">Date</label>
+                  <label htmlFor="date" className="mb-1 block text-[14px] font-medium text-ink-2">Date</label>
                   <input id="date" name="date" type="date" className="inp" defaultValue={today} />
                 </div>
               </div>
               <div>
-                <label htmlFor="method" className="mb-1.5 block text-[13px] font-medium text-muted">How</label>
+                <label htmlFor="method" className="mb-1 block text-[14px] font-medium text-ink-2">How</label>
                 <select id="method" name="method" className="inp" defaultValue="UPI">
                   <option>UPI</option><option>Cash</option><option>Bank</option><option>Cheque</option>
                 </select>
