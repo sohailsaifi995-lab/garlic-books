@@ -197,9 +197,9 @@ export default async function BillPage({
                   own={{
                     garlicCost: o.garlicFixed ? String(o.garlicCostPerKg) : "",
                     labourCost: o.labourFixed ? String(o.labourPerKg) : "",
-                    packingCost: Math.abs(o.packingPerKg - usual.packing) > 0.005 ? String(o.packingPerKg) : "",
+                    packingCost: o.packingFixed ? String(o.packingPerKg) : "",
                   }}
-                  usual={{ garlicCost: usual.garlic, labourCost: usual.labour, packingCost: usual.packing }}
+                  usual={{ garlicCost: usual.garlic, labourCost: usual.labour, packingCost: o.packingFixed ? usual.packing : o.packingPerKg }}
                   deliveryCost={o.deliveryCost}
                 />
               )}

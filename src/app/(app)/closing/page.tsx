@@ -1,11 +1,11 @@
-import { desc } from "drizzle-orm";
+import { and, desc, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { closings } from "@/db/schema";
+import { closings, orders } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
 import { openFrom, openPeriod } from "@/lib/closing";
 import { addDays, endOfMonth, isDate, shortDate, todayIST } from "@/lib/dates";
 import { inr, kg } from "@/lib/format";
-import { getSettings, packingCost } from "@/lib/settings";
+import { getSettings } from "@/lib/settings";
 import { QuickAction } from "@/components/action-form";
 import { HideableChart, MoneyBars } from "@/components/charts";
 import { ChipLink, Empty, Notice, PageHeader, btnSmall } from "@/components/ui";
@@ -25,7 +25,13 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
   const month = from ? cap(endOfMonth(from)) : today;
   const to = isDate(sp.to) && from && sp.to >= from ? cap(sp.to) : week;
   const period = from && from <= today ? await openPeriod(to) : null;
-  const packing = packingCost(s);
+  // Average packing of the orders in those days, from what you typed per purchase.
+  const packingIn = async (a: string, b: string) => {
+    const [r] = await db.select({ v: sql<number>`coalesce(sum(${orders.kg} * ${orders.packingPerKg}) / nullif(sum(${orders.kg}), 0), 0)` }).from(orders).where(and(gte(orders.date, a), lte(orders.date, b)));
+    return Number(r.v);
+  };
+  const packing = period ? await packingIn(period.from, period.to) : 0;
+  const packed = new Map(await Promise.all(history.map(async (c) => [c.id, await packingIn(c.fromDate, c.toDate)] as const)));
   const trend = [...history].reverse().map((c) => ({ label: shortDate(c.toDate), ratio: Math.round(c.ratioPct), loss: Math.round(c.lossPct * 10) / 10 }));
 
   return (
@@ -70,7 +76,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
                       <td className="r">{c.lossPct.toFixed(1)}%</td>
                       <td className="r">{inr(c.garlicPerKg, 2)}</td>
                       <td className="r">{inr(c.labourPerKg, 2)}</td>
-                      <td className="r font-bold">{inr(c.garlicPerKg + c.labourPerKg + packing, 2)}</td>
+                      <td className="r font-bold">{inr(c.garlicPerKg + c.labourPerKg + (packed.get(c.id) ?? 0), 2)}</td>
                     </tr>
                   ))}
                 </tbody>

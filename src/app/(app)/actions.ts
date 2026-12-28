@@ -25,7 +25,7 @@ import { batchPay, costFromLots } from "@/lib/costing";
 import { closeBooks, lockedMessage, undoLastClosing } from "@/lib/closing";
 import { isDate, todayIST } from "@/lib/dates";
 import { cleanPhone, num, round2, str } from "@/lib/format";
-import { currentCosts, customerStats, nextBillNo } from "@/lib/queries";
+import { currentCosts, customerStats, nextBillNo, syncPacking } from "@/lib/queries";
 import { deleteAllEntries } from "@/lib/reset";
 import { getSettings, saveSettings, type AppSettings } from "@/lib/settings";
 import type { ActionState } from "@/components/action-form";
@@ -33,6 +33,11 @@ import type { ActionState } from "@/components/action-form";
 const done = (message: string): ActionState => ({ ok: true, message, at: Date.now() });
 const fail = (message: string): ActionState => ({ ok: false, message, at: Date.now() });
 const refresh = () => revalidatePath("/", "layout");
+/** After purchases, orders or stock change: each order takes the packing cost of the garlic it came from. */
+const stockChanged = async () => {
+  await syncPacking();
+  refresh();
+};
 const dateOr = (v: FormDataEntryValue | null) => {
   const s = str(v);
   return isDate(s) ? s : todayIST();
@@ -101,6 +106,7 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
   const own = (key: string) => (user.role === "owner" ? ownCost(fd, key) : null);
   const ownGarlic = own("garlicCost");
   const ownLabour = own("labourCost");
+  const ownPacking = own("packingCost");
   const [o] = await db
     .insert(orders)
     .values({
@@ -113,7 +119,8 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
       costStatus: "estimate",
       deliveryCost: ownCost(fd, "deliveryCost") ?? s.deliveryCostPerOrder,
       garlicCostPerKg: round2(ownGarlic ?? costFromLots(costs.lots, kgVal)),
-      packingPerKg: round2(own("packingCost") ?? costs.packing),
+      packingPerKg: round2(ownPacking ?? costs.packing),
+      packingFixed: ownPacking !== null,
       labourPerKg: round2(ownLabour ?? costs.labour),
       garlicFixed: ownGarlic !== null,
       labourFixed: ownLabour !== null,
@@ -124,7 +131,7 @@ export async function createOrder(_: ActionState, fd: FormData): Promise<ActionS
       notes: str(fd.get("notes")),
     })
     .returning();
-  refresh();
+  await stockChanged();
   redirect(`/orders/${o.id}?new=1`);
 }
 
@@ -135,7 +142,7 @@ export async function deleteOrder(fd: FormData) {
   const [o] = await db.select({ date: orders.date }).from(orders).where(eq(orders.id, id));
   if (o && (await lockedMessage(o.date))) redirect(`/orders/${id}?locked=1`);
   await db.delete(orders).where(eq(orders.id, id));
-  refresh();
+  await stockChanged();
   redirect("/orders");
 }
 
@@ -229,7 +236,7 @@ export async function addPurchase(_: ActionState, fd: FormData): Promise<ActionS
     amountPaid: paidRaw === "" ? total : Math.min(total, num(paidRaw)),
     notes: str(fd.get("notes")),
   });
-  refresh();
+  await stockChanged();
   return done("Purchase saved and added to raw stock.");
 }
 
@@ -240,7 +247,7 @@ export async function deletePurchase(fd: FormData) {
   const [p] = await db.select({ date: purchases.date }).from(purchases).where(eq(purchases.id, id));
   if (p && (await lockedMessage(p.date))) redirect("/closing?locked=1");
   await db.delete(purchases).where(eq(purchases.id, id));
-  refresh();
+  await stockChanged();
 }
 
 export async function markPurchasePaid(fd: FormData) {
@@ -250,6 +257,18 @@ export async function markPurchasePaid(fd: FormData) {
   const [p] = await db.select().from(purchases).where(eq(purchases.id, id));
   if (p) await db.update(purchases).set({ amountPaid: p.total }).where(eq(purchases.id, id));
   refresh();
+}
+
+/** The packing cost you paid for one purchase, per peeled kg. */
+export async function setPurchasePacking(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireOwner();
+  const packingPerKg = ownCost(fd, "packingPerKg");
+  if (packingPerKg === null) return fail("Type the packing cost per kg. Type 0 if you paid nothing.");
+  const db = await getDb();
+  const [p] = await db.update(purchases).set({ packingPerKg }).where(eq(purchases.id, num(fd.get("id")))).returning();
+  if (!p) return fail("That purchase was not found.");
+  await stockChanged();
+  return done("Packing cost saved.");
 }
 
 export async function addPeelBatch(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -277,7 +296,7 @@ export async function addPeelBatch(_: ActionState, fd: FormData): Promise<Action
     labourRate,
     pay: round2(batchPay(peeledKg, labourRate)),
   });
-  refresh();
+  await stockChanged();
   return done(`Saved. Peeling ratio ${Math.round((peeledKg / rawKg) * 100)}%. ${returnedKg} kg is back in raw stock.`);
 }
 
@@ -288,7 +307,7 @@ export async function deleteBatch(fd: FormData) {
   const [b] = await db.select({ date: peelBatches.date }).from(peelBatches).where(eq(peelBatches.id, id));
   if (b && (await lockedMessage(b.date))) redirect("/closing?locked=1");
   await db.delete(peelBatches).where(eq(peelBatches.id, id));
-  refresh();
+  await stockChanged();
 }
 
 export async function addStockAdjustment(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -300,7 +319,7 @@ export async function addStockAdjustment(_: ActionState, fd: FormData): Promise<
   if (locked) return fail(locked);
   const db = await getDb();
   await db.insert(stockAdjustments).values({ date: dateOr(fd.get("date")), kind, kg: kgVal, note: str(fd.get("note")) });
-  refresh();
+  await stockChanged();
   return done("Stock corrected.");
 }
 
@@ -320,6 +339,7 @@ export async function updateOrderCosts(_: ActionState, fd: FormData): Promise<Ac
   const usual = await currentCosts(await getSettings());
   const garlic = ownCost(fd, "garlicCost");
   const labour = ownCost(fd, "labourCost");
+  const packing = ownCost(fd, "packingCost");
   await db
     .update(orders)
     .set({
@@ -327,11 +347,12 @@ export async function updateOrderCosts(_: ActionState, fd: FormData): Promise<Ac
       labourFixed: labour !== null,
       garlicCostPerKg: garlic ?? (o.garlicFixed ? round2(usual.garlic) : o.garlicCostPerKg),
       labourPerKg: labour ?? (o.labourFixed ? round2(usual.labour) : o.labourPerKg),
-      packingPerKg: ownCost(fd, "packingCost") ?? round2(usual.packing),
+      packingFixed: packing !== null,
+      packingPerKg: packing ?? o.packingPerKg,
       deliveryCost: ownCost(fd, "deliveryCost") ?? o.deliveryCost,
     })
     .where(eq(orders.id, o.id));
-  refresh();
+  await stockChanged();
   return done("Costs saved for this order.");
 }
 
@@ -361,14 +382,14 @@ export async function closeWeek(_: ActionState, fd: FormData): Promise<ActionSta
   await requireOwner();
   if (!str(fd.get("closingRawKg")) || !str(fd.get("closingPeeledKg"))) return fail("Weigh and enter both: unpeeled left and peeled left.");
   const r = await closeBooks(str(fd.get("to")), num(fd.get("closingRawKg")), num(fd.get("closingPeeledKg")), str(fd.get("labourPaid")) ? num(fd.get("labourPaid")) : undefined);
-  if (r.ok) refresh();
+  if (r.ok) await stockChanged();
   return r.ok ? done(r.message) : fail(r.message);
 }
 
 export async function undoClosing() {
   await requireOwner();
   await undoLastClosing();
-  refresh();
+  await stockChanged();
 }
 
 /* ---------- Expenses ---------- */
@@ -477,8 +498,6 @@ export async function markWorkerPaid(fd: FormData) {
 
 const NUM_KEYS: (keyof AppSettings)[] = [
   "packetSizeKg",
-  "pouchCost",
-  "stickerCost",
   "labourPerKg",
   "usualPrice",
   "deliveryCostPerOrder",

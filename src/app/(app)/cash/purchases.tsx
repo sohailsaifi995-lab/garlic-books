@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Round } from "@/lib/cash";
 import { shortDate } from "@/lib/dates";
 import { inr, kg } from "@/lib/format";
+import { PackingEntry } from "./packing-entry";
 import { Empty, Sum } from "@/components/ui";
 
 const SHOW = 4;
@@ -44,7 +45,7 @@ function Purchase({ r, last, today }: { r: Round; last: boolean; today: string }
   const leaked = r.expenses + r.takenOut;
   const share = r.paid > 0 ? (r.back / r.paid) * 100 : 0;
   return (
-    <li className="card">
+    <li className="card scroll-mt-20" id={`purchase-${r.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[19px] font-bold leading-snug">Purchase {r.no}</h3>
@@ -65,7 +66,7 @@ function Purchase({ r, last, today }: { r: Round; last: boolean; today: string }
 
       <div className="mt-3 border-t border-line pt-1">
         <Sum label={`Collected for ${kg(r.soldKg)} sold`} value={r.collected} sign="+" />
-        <Sum label="Packing" value={r.packing} sign="−" />
+        <PackingEntry id={r.id} no={r.no} perKg={r.packingPerKg} soldKg={r.soldKg} amount={r.packing} />
         <Sum label="Delivery" value={r.delivery} sign="−" />
         <Sum label="Labour paid" value={r.labour} sign="−" />
         <Sum label="Garlic paid" value={r.paid} sign="−" />

@@ -55,13 +55,15 @@ test("every rupee lands in one purchase, and together they equal cash remaining"
   await db.insert(s.payments).values({ customerId: c.id, date: "2026-01-13", amount: 1000 });
   await db.insert(s.peelBatches).values([{ date: "2026-01-02", rawKg: 100, peeledKg: 70, labourRate: 6, pay: 420, paid: true }, { date: "2026-01-11", rawKg: 13, peeledKg: 10, labourRate: 6, pay: 60, paid: false }]);
 
+  const { syncPacking } = await import("../src/lib/queries");
+  await syncPacking();
   const set = await getSettings();
   const r = await cashByPurchase(set);
   const [a, b] = r.rounds;
   // First purchase gives 70 kg: 60 from order 1 and 10 from order 2.
   near(a.soldKg, 70); near(a.leftKg, 0); near(a.sales, 14000); near(a.collected, 12500); near(a.toCollect, 1500);
-  near(a.packing, 350); near(a.delivery, 60); near(a.labour, 420);
-  near(a.back, 12500 - 350 - 60 - 420); near(a.expenses, 1200); near(a.net, a.back - 10000 - 1200);
+  near(a.packing, 0); near(a.delivery, 60); near(a.labour, 420);
+  near(a.back, 12500 - 60 - 420); near(a.expenses, 1200); near(a.net, a.back - 10000 - 1200);
   near(b.soldKg, 10); near(b.leftKg, 30); near(b.paid, 4000); near(b.expenses, 300); near(b.takenOut, 500);
   const now = await moneyNow(set);
   near(now.putIn + r.rounds.reduce((x, y) => x + y.net, 0) + r.other, now.cash);
@@ -75,4 +77,46 @@ test("every rupee lands in one purchase, and together they equal cash remaining"
 
   // Stock uses the loss typed on each purchase until there is a real, weighed one.
   near((await currentCosts(set)).lots.reduce((x, l) => x + l.kg, 0), 30);
+});
+
+test("packing typed on a purchase reaches its orders, profit, cash and the next order", async () => {
+  const s = await import("../src/db/schema");
+  const { asc, eq } = await import("drizzle-orm");
+  const db = await (await import("../src/db")).getDb();
+  const { cashByPurchase, cashBetween, cashOutBetween, moneyNow } = await import("../src/lib/cash");
+  const { currentCosts, profitBetween, syncPacking } = await import("../src/lib/queries");
+  const { getSettings } = await import("../src/lib/settings");
+  const set = await getSettings();
+  const perKg = async () => (await db.select().from(s.orders).orderBy(asc(s.orders.billNo))).map((o) => o.packingPerKg);
+  const buys = await db.select().from(s.purchases).orderBy(asc(s.purchases.date));
+
+  // Nothing typed: nothing is guessed, and the app says which purchases are waiting.
+  assert.deepEqual(await perKg(), [0, 0]);
+  const before = await currentCosts(set);
+  assert.equal(before.packing, 0); assert.equal(before.packingMissing, true);
+  assert.deepEqual((await cashByPurchase(set)).rounds.map((r) => r.packingPerKg), [null, null]);
+
+  await db.update(s.purchases).set({ packingPerKg: 4 }).where(eq(s.purchases.id, buys[0].id));
+  await db.update(s.purchases).set({ packingPerKg: 7 }).where(eq(s.purchases.id, buys[1].id));
+  await syncPacking();
+  const [one, two] = await perKg();
+  near(one, 4); near(two, (10 * 4 + 10 * 7) / 20); // the second order used both purchases
+  const r = await cashByPurchase(set);
+  near(r.rounds[0].packing, 70 * 4); near(r.rounds[1].packing, 10 * 7);
+  near((await profitBetween("2026-01-01", "2026-01-31")).packing, 350);
+  near((await cashBetween("2026-01-01", "2026-01-31")).packing, 350);
+  near((await cashOutBetween("2026-01-01", "2026-01-31")).filter((x) => x.kind === "Packing").reduce((a, x) => a + x.amount, 0), 350);
+  const now = await moneyNow(set);
+  near(now.putIn + r.rounds.reduce((x, y) => x + y.net, 0) + r.other, now.cash);
+  const next = await currentCosts(set); // the next order comes from the second purchase
+  assert.equal(next.packing, 7); assert.equal(next.packingMissing, false);
+
+  // An order with its own typed packing keeps it. 0 is a real answer.
+  await db.update(s.orders).set({ packingPerKg: 2, packingFixed: true }).where(eq(s.orders.billNo, 1));
+  await db.update(s.purchases).set({ packingPerKg: 0 }).where(eq(s.purchases.id, buys[1].id));
+  await syncPacking();
+  const again = await perKg();
+  near(again[0], 2); near(again[1], 2);
+  near((await cashByPurchase(set)).rounds[0].packing, 60 * 2 + 10 * 4);
+  assert.equal((await currentCosts(set)).packingMissing, false);
 });

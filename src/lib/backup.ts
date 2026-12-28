@@ -210,6 +210,7 @@ export async function buildBackup(): Promise<{ buffer: Buffer; fileName: string 
       { header: "Wastage %", key: "wastagePct", num: true, width: 11 },
       { header: "Raw cost per kg", key: "rawCostPerKg", money: true, width: 16 },
       { header: "Peeled cost per kg", key: "peeledCostPerKg", money: true, width: 18 },
+      { header: "Packing per kg", key: "packingPerKg", money: true, width: 14 },
       { header: "Total", key: "total", money0: true },
       { header: "Paid", key: "amountPaid", money0: true },
       { header: "Notes", key: "notes", width: 24 },

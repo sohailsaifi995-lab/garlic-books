@@ -1,11 +1,11 @@
+import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { LOGIN_REQUIRED } from "@/lib/access";
 import { requireOwner } from "@/lib/auth";
-import { inr } from "@/lib/format";
 import { driveConfigured } from "@/lib/google";
-import { getSettings, packingCost } from "@/lib/settings";
+import { getSettings } from "@/lib/settings";
 import { ActionForm, QuickAction, SubmitButton } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { Notice, PageHeader } from "@/components/ui";
@@ -50,14 +50,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="grid items-start gap-4 lg:gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <Section title="Costs per kg">
           <ActionForm action={saveSettingsForm} resetOnSuccess={false} className="flex flex-col">
-            <Row name="packetSizeKg" label="Packet size" hint="kg of peeled garlic per packet" value={s.packetSizeKg} />
-            <Row name="pouchCost" label="Panni / pouch per packet (₹)" value={s.pouchCost} />
-            <Row name="stickerCost" label="Sticker / label per packet (₹)" value={s.stickerCost} />
+            <Row name="packetSizeKg" label="Packet size" hint="kg of peeled garlic per packet, for the packing list" value={s.packetSizeKg} />
             <Row name="labourPerKg" label="Labour per peeled kg (₹)" hint="usual rate, you can change it each time" value={s.labourPerKg} />
-            <div className="flex min-h-[54px] items-center justify-between border-t border-line-soft font-bold">
-              <span>Packing</span>
-              <span>{inr(packingCost(s), 2)} / kg</span>
-            </div>
+            <p className="border-t border-line-soft py-3 text-[15px] text-muted">Packing cost is written for each purchase in <Link href="/cash" className="font-medium text-brand hover:underline">Cash flow</Link>.</p>
             <SaveBtn />
           </ActionForm>
         </Section>

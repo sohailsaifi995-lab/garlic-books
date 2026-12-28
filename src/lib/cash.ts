@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { cashEntries, closings, customers, expenses, orders, payments, peelBatches, purchases, stockAdjustments } from "@/db/schema";
-import { EARLIER, splitSales, type Share } from "./rounds";
+import { cashEntries, closings, customers, expenses, orders, payments, peelBatches, purchases } from "@/db/schema";
+import { EARLIER, type Share } from "./rounds";
 import { cashStatement, type CashParts } from "./costing";
 import { addDays, shortDate, todayIST } from "./dates";
-import { currentCosts, duesList, stockLevels, supplierDues } from "./queries";
+import { currentCosts, duesList, salesSplit, stockLevels, supplierDues } from "./queries";
 import { inr } from "./format";
 import type { AppSettings } from "./settings";
 
@@ -68,6 +68,7 @@ export async function moneyNow(s: AppSettings) {
 export type Round = {
   id: number; no: number; date: string; to: string; mandi: string; rawKg: number; rate: number;
   total: number; paid: number; // the mandi bill, and how much of it is paid
+  packingPerKg: number | null; // typed by you; null = not written yet
   soldKg: number; leftKg: number;
   sales: number; collected: number; toCollect: number;
   packing: number; delivery: number; labour: number;
@@ -84,32 +85,16 @@ export type Round = {
 export async function cashByPurchase(s: AppSettings): Promise<{ rounds: Round[]; other: number }> {
   const db = await getDb();
   const today = todayIST();
-  const [buys, os, pays, peels, closed, adj, spent, own, costs] = await Promise.all([
-    db.select().from(purchases).where(lte(purchases.date, today)).orderBy(asc(purchases.date), asc(purchases.id)),
-    db.select().from(orders).where(lte(orders.date, today)).orderBy(asc(orders.date), asc(orders.id)),
+  const [{ buys, os, peels, closed, split }, pays, spent, own] = await Promise.all([
+    salesSplit(s, today),
     db.select().from(payments).where(lte(payments.date, today)),
-    db.select().from(peelBatches).where(lte(peelBatches.date, today)).orderBy(asc(peelBatches.date), asc(peelBatches.id)),
-    db.select().from(closings).orderBy(asc(closings.toDate)),
-    db.select().from(stockAdjustments).where(isNull(stockAdjustments.closingId)),
     db.select().from(expenses).where(lte(expenses.date, today)),
     db.select().from(cashEntries).where(and(eq(cashEntries.kind, "out"), lte(cashEntries.date, today))),
-    currentCosts(s),
   ]);
-  const real = 1 - costs.lossPct / 100;
-  const lots = buys.map((p) => ({ id: p.id, date: p.date, rawKg: p.rawKg, keep: costs.lossIsReal ? real : 1 - p.wastagePct / 100 }));
-  const fixes = adj.map((a) => ({ date: a.date, kg: a.kind === "raw" ? a.kg * real : a.kg }));
-  const split = splitSales({
-    lots,
-    closed: closed.map((c) => ({ to: c.toDate, rawUsedKg: c.rawUsedKg, peeledKg: c.peeledKg, closingPeeledKg: c.closingPeeledKg })),
-    sales: os,
-    peels: peels.map((b) => ({ id: b.id, date: b.date, kg: b.peeledKg })),
-    added: fixes.filter((a) => a.kg > 0),
-    removed: fixes.filter((a) => a.kg < 0).map((a) => ({ ...a, kg: -a.kg })),
-  });
 
   const rounds: Round[] = buys.map((p, i) => ({
     id: p.id, no: i + 1, date: p.date, to: i < buys.length - 1 ? addDays(buys[i + 1].date, -1) : today, mandi: p.mandi, rawKg: p.rawKg, rate: p.rate,
-    total: p.total, paid: p.amountPaid, soldKg: 0, leftKg: split.left.get(p.id) ?? 0,
+    total: p.total, paid: p.amountPaid, packingPerKg: p.packingPerKg, soldKg: 0, leftKg: split.left.get(p.id) ?? 0,
     sales: 0, collected: 0, toCollect: 0, packing: 0, delivery: 0, labour: 0, back: 0, expenses: 0, takenOut: 0, net: 0,
   }));
   let other = 0;
@@ -136,7 +121,7 @@ export async function cashByPurchase(s: AppSettings): Promise<{ rounds: Round[];
       r.sales += part * bill;
       r.collected += part * got;
       r.toCollect += part * (due - later);
-      r.packing += part * o.kg * o.packingPerKg;
+      r.packing += kg * (o.packingFixed ? o.packingPerKg : (r.packingPerKg ?? 0));
       r.delivery += part * o.deliveryCost;
     });
   }

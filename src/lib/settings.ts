@@ -2,7 +2,6 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { settings } from "@/db/schema";
-import { packingPerKg } from "./calc";
 
 export type GoogleDrive = {
   email: string;
@@ -21,8 +20,6 @@ export type AppSettings = {
   city: string;
   upiId: string;
   packetSizeKg: number;
-  pouchCost: number;
-  stickerCost: number;
   labourPerKg: number;
   usualPrice: number;
   mandiTaxPct: number;
@@ -50,8 +47,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   city: "",
   upiId: "",
   packetSizeKg: 1,
-  pouchCost: 1.8,
-  stickerCost: 4,
   labourPerKg: 6,
   usualPrice: 230,
   mandiTaxPct: 8,
@@ -107,8 +102,4 @@ export function publicSettings(s: AppSettings) {
         }
       : null,
   };
-}
-
-export function packingCost(s: AppSettings): number {
-  return packingPerKg(s.packetSizeKg, s.pouchCost, s.stickerCost);
 }

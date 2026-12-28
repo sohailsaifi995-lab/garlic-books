@@ -105,7 +105,7 @@ click **Advanced → Go to Garlic Books**.
 
 - **Raw cost per kg** = mandi rate × (1 + mandi tax %) + transport per kg
 - **Peeled cost per kg** = raw cost ÷ (1 − wastage %). Uses your latest purchase.
-- **Cost per kg of an order** = peeled cost + packing (pouch + sticker ÷ packet size) + labour per kg.
+- **Cost per kg of an order** = peeled cost + packing + labour per kg. Packing is typed per purchase in Cash flow and used by every order from that garlic.
   This is saved with each order, so old orders keep their real cost when prices change.
 - **Order profit** = what the customer pays − kg × cost per kg − your delivery cost.
 - **Monthly profit** = all order profits − rent & bills (Expenses). For a week, rent & bills are shared out by days.

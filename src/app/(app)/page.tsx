@@ -8,7 +8,7 @@ import { addDays, endOfMonth, longDay, shortDate, startOfMonth, startOfWeek, tod
 import { inr, kg } from "@/lib/format";
 import { orderTotals } from "@/lib/calc";
 import { openFrom } from "@/lib/closing";
-import { currentCosts, customerStats, duesList, ensureRecurringExpenses, ordersBetween, profitBetween, stockLevels, weeklySeries } from "@/lib/queries";
+import { currentCosts, customerStats, duesList, ensureRecurringExpenses, ordersBetween, packingToWrite, profitBetween, stockLevels, weeklySeries } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
 import { HideableChart, MoneyBars } from "@/components/charts";
 import { Icon } from "@/components/icons";
@@ -61,6 +61,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (!costs.hasPurchase) todo.push({ node: <>Add your first garlic purchase so the app knows your cost. <Link href="/stock" className={link}>Add purchase</Link></> });
   if (money.putIn === 0) todo.push({ node: <>Write the money you invested, so cash in hand is right. <Link href="/cash#add" className={link}>Add investment</Link></> });
   else if (money.cash < 0) todo.push({ red: true, node: <>Your books show more cash going out than you had. Something is missing. <Link href="/cash" className={link}>Check cash flow</Link></> });
+  const packs = await packingToWrite();
+  if (packs.length) todo.push({ node: <>Packing cost is not written for {packs.length === 1 ? `your ${shortDate(packs[0].date)} purchase` : `${packs.length} purchases`}, so profit looks too high. <Link href="/cash?all=1" className={link}>Write it in Cash flow</Link></> });
   if (short > 0) todo.push({ red: true, node: <>You are {kg(short)} short of peeled garlic for your orders. <Link href="/stock#peel" className={link}>Give {kg(Math.ceil(short / (costs.ratioPct / 100)))} for peeling</Link></> });
   else if (stock.peeled < s.lowStockKg) todo.push({ node: <>Only {kg(peeled)} peeled garlic left. <Link href="/stock#peel" className={link}>Peel more</Link></> });
   if (raw < s.lowStockKg) todo.push({ node: <>Only {kg(raw)} raw garlic left. <Link href="/health#buy" className={link}>See how much to buy</Link></> });

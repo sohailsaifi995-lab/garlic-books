@@ -25,7 +25,8 @@ import {
   startOfMonth,
   todayIST,
 } from "./dates";
-import { packingCost, type AppSettings } from "./settings";
+import { EARLIER, splitSales } from "./rounds";
+import { getSettings, type AppSettings } from "./settings";
 
 export type OrderWithCustomer = Order & { customer: Customer };
 
@@ -66,11 +67,73 @@ export async function stockLots(s: AppSettings, to = "9999-12-31") {
   return { last: last ?? null, raw, typedKeep, bought, peeled, labour, removed: (kind: string) => -adj.filter((a) => a.kind === kind && a.kg < 0).reduce((x, a) => x + a.kg, 0) };
 }
 
+/** Which orders were sold from which purchase, oldest garlic first. */
+export async function salesSplit(s: AppSettings, to = "9999-12-31") {
+  const db = await getDb();
+  const [buys, os, peels, closed, adj, costs] = await Promise.all([
+    db.select().from(purchases).where(lte(purchases.date, to)).orderBy(asc(purchases.date), asc(purchases.id)),
+    db.select().from(orders).where(lte(orders.date, to)).orderBy(asc(orders.date), asc(orders.id)),
+    db.select().from(peelBatches).where(lte(peelBatches.date, to)).orderBy(asc(peelBatches.date), asc(peelBatches.id)),
+    db.select().from(closings).orderBy(asc(closings.toDate)),
+    db.select().from(stockAdjustments).where(isNull(stockAdjustments.closingId)),
+    garlicCosts(s),
+  ]);
+  const real = 1 - costs.lossPct / 100;
+  const fixes = adj.map((a) => ({ date: a.date, kg: a.kind === "raw" ? a.kg * real : a.kg }));
+  const split = splitSales({
+    lots: buys.map((p) => ({ id: p.id, date: p.date, rawKg: p.rawKg, keep: costs.lossIsReal ? real : 1 - p.wastagePct / 100 })),
+    closed: closed.map((c) => ({ to: c.toDate, rawUsedKg: c.rawUsedKg, peeledKg: c.peeledKg, closingPeeledKg: c.closingPeeledKg })),
+    sales: os,
+    peels: peels.map((b) => ({ id: b.id, date: b.date, kg: b.peeledKg })),
+    added: fixes.filter((a) => a.kg > 0),
+    removed: fixes.filter((a) => a.kg < 0).map((a) => ({ ...a, kg: -a.kg })),
+  });
+  return { buys, os, peels, closed, split };
+}
+
 /**
- * Cost per kg for the next order. The oldest stock goes first; when it ends, the next purchase's rate starts.
+ * Packing is typed per purchase. This writes it on every order sold from that garlic,
+ * so profit, cash flow and every other screen use the same number.
+ * Call it after anything that changes purchases, orders or stock.
+ */
+export async function syncPacking() {
+  const { buys, os, split } = await salesSplit(await getSettings());
+  const rate = new Map(buys.map((p) => [p.id, p.packingPerKg ?? 0]));
+  rate.set(EARLIER, buys[0]?.packingPerKg ?? 0); // garlic from before the first purchase
+  const changed: { id: number; v: number }[] = [];
+  for (const o of os) {
+    if (o.packingFixed) continue;
+    const parts = split.sales.get(o.id) ?? [];
+    const kg = parts.reduce((a, x) => a + x.kg, 0);
+    const v = kg > 0 ? parts.reduce((a, x) => a + x.kg * (rate.get(x.lot) ?? 0), 0) / kg : 0;
+    if (Math.abs(v - o.packingPerKg) > 1e-9) changed.push({ id: o.id, v });
+  }
+  if (!changed.length) return;
+  const db = await getDb();
+  const values = sql.join(changed.map((c) => sql`(${c.id}::int, ${c.v}::float8)`), sql`, `);
+  await db.execute(sql`update ${orders} set packing_per_kg = v.rate from (values ${values}) as v(id, rate) where ${orders.id} = v.id`);
+}
+
+/** Purchases whose packing cost is still to be typed. */
+export async function packingToWrite() {
+  const db = await getDb();
+  return db.select({ id: purchases.id, date: purchases.date, mandi: purchases.mandi }).from(purchases).where(and(isNull(purchases.packingPerKg), lte(purchases.date, todayIST()))).orderBy(asc(purchases.date), asc(purchases.id));
+}
+
+/** Everything about the cost of the next order, packing included. */
+export async function currentCosts(s: AppSettings) {
+  const costs = await garlicCosts(s);
+  const { buys, split } = await salesSplit(s);
+  const next = buys.find((p) => (split.left.get(p.id) ?? 0) > 0.01) ?? buys.at(-1); // the purchase the next order comes from
+  const packing = next?.packingPerKg ?? 0;
+  return { ...costs, packing, packingMissing: !!next && next.packingPerKg === null, total: costs.garlic + packing + costs.labour };
+}
+
+/**
+ * Garlic and labour cost per kg for the next order. The oldest stock goes first; when it ends, the next purchase's rate starts.
  * It is an estimate until the week is closed, because the real loss is only known then.
  */
-export async function currentCosts(s: AppSettings) {
+async function garlicCosts(s: AppSettings) {
   const db = await getDb();
   const stock = await stockLots(s);
   const closed = stock.last;
@@ -88,12 +151,9 @@ export async function currentCosts(s: AppSettings) {
   const priced = lots.length ? lots : lastBuy ? [{ label: "Last purchase", kg: 0.001, value: 0.001 * peeledCostPerKg(lastBuy.rawCostPerKg, lossIsReal ? lossPct : lastBuy.wastagePct) }] : [];
   const garlic = costFromLots(priced, 1);
   const labour = closed && closed.labourPerKg > 0 ? closed.labourPerKg : s.labourPerKg;
-  const packing = packingCost(s);
   return {
     garlic,
-    packing,
     labour,
-    total: garlic + packing + labour,
     lots: priced,
     lossPct,
     lossIsReal,

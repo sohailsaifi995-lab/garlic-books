@@ -16,6 +16,7 @@ export function OrderForm(props: {
   types: string[];
   lots: Lot[];
   packing: number;
+  packingMissing: boolean;
   labour: number;
   peeledStock: number;
   usualPrice: number;
@@ -219,6 +220,7 @@ export function OrderForm(props: {
               <Row label={`Garlic (${inr(cost("garlicCost"), 2)}/kg)`} value={`− ${inr(k * cost("garlicCost"))}`} muted />
               <Row label={`Labour (${inr(cost("labourCost"), 2)}/kg)`} value={`− ${inr(k * cost("labourCost"))}`} muted />
               <Row label={`Packing (${inr(cost("packingCost"), 2)}/kg)`} value={`− ${inr(k * cost("packingCost"))}`} muted />
+              {props.packingMissing && own.packingCost === "" && <p className="py-1 text-[14px] text-warn">Packing is not written for this garlic yet. <Link href="/cash" className="font-semibold underline">Write it in Cash flow</Link></p>}
               <Row label="Delivery, paid by you" value={`− ${inr(dCost)}`} muted />
               <div className="sum total mt-1.5">
                 <b>Your profit</b>

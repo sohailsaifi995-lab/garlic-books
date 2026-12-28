@@ -1,7 +1,7 @@
 // Fills an EMPTY local database with made-up data so you can try the app.
 // Run: npm run demo:seed     Every name, phone number and amount here is invented.
 import bcrypt from "bcryptjs";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 // Demo login. Works only in the local demo database.
 export const DEMO_LOGIN = "9000000000";
@@ -12,7 +12,7 @@ async function main() {
   const { getDb } = await import("../src/db");
   const t = await import("../src/db/schema");
   const { closeBooks, openPeriod } = await import("../src/lib/closing");
-  const { currentCosts } = await import("../src/lib/queries");
+  const { currentCosts, syncPacking } = await import("../src/lib/queries");
   const { getSettings, saveSettings } = await import("../src/lib/settings");
   const { rawCostPerKg, peeledCostPerKg } = await import("../src/lib/calc");
   const { batchPay, costFromLots } = await import("../src/lib/costing");
@@ -108,6 +108,10 @@ async function main() {
     { date: addDays(today, -12), category: "Electricity", amount: 1400, note: "Sample" },
     { date: addDays(today, -6), category: "Phone", amount: 300, note: "Sample" },
   ]);
+  // Packing is typed per purchase. The last two are left empty, so you can try it.
+  const bought = await db.select().from(t.purchases).orderBy(t.purchases.date);
+  for (const [i, perKg] of [5.5, 5.8, 6].entries()) await db.update(t.purchases).set({ packingPerKg: perKg }).where(eq(t.purchases.id, bought[i].id));
+  await syncPacking();
   const closed = await db.select().from(t.closings);
   for (const c of closed) console.log(`${c.fromDate} to ${c.toDate}: ratio ${c.ratioPct.toFixed(1)}%, real loss ${c.lossPct.toFixed(1)}%, garlic ${c.garlicPerKg.toFixed(2)}, labour ${c.labourPerKg.toFixed(2)}, peeled left ${c.closingPeeledKg.toFixed(1)}`);
   console.log(`Demo data is ready: ${bill - 1} orders. The login is at the top of scripts/seed-demo.ts.`);

@@ -60,7 +60,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
 
   const rows: [string, number][] = [
     ["Garlic (with skin & waste loss)", pnl.garlic],
-    ["Packing (panni + sticker)", pnl.packing],
+    ["Packing", pnl.packing],
     ["Labour", pnl.labour],
     ["Delivery, paid by you", pnl.delivery],
     ["Spoiled peeled garlic", pnl.spoilage],

@@ -62,6 +62,7 @@ export const orders = gb.table(
     b2b: boolean("b2b").notNull().default(false),
     garlicFixed: boolean("garlic_fixed").notNull().default(false), // cost typed for this order, closing keeps it
     labourFixed: boolean("labour_fixed").notNull().default(false),
+    packingFixed: boolean("packing_fixed").notNull().default(false), // packing typed for this order, not taken from its purchase
     costStatus: text("cost_status").notNull().default("old"), // estimate | final | old (saved before weekly closing existed)
     garlicCostPerKg: doublePrecision("garlic_cost_per_kg").notNull(),
     packingPerKg: doublePrecision("packing_per_kg").notNull(),
@@ -105,6 +106,7 @@ export const purchases = gb.table("purchases", {
   peeledCostPerKg: doublePrecision("peeled_cost_per_kg").notNull(),
   total: doublePrecision("total").notNull(),
   amountPaid: doublePrecision("amount_paid").notNull(),
+  packingPerKg: doublePrecision("packing_per_kg"), // ₹ per peeled kg, typed in Cash flow. Empty = not written yet
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

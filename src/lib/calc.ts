@@ -9,10 +9,6 @@ export function peeledCostPerKg(raw: number, wastagePct: number): number {
   return keep > 0 ? raw / keep : 0;
 }
 
-export function packingPerKg(packetSizeKg: number, pouchCost: number, stickerCost: number): number {
-  return packetSizeKg > 0 ? (pouchCost + stickerCost) / packetSizeKg : 0;
-}
-
 /** Highest mandi rate that still keeps the margin you want (before rent and bills). */
 export function maxMandiRate(opts: {
   sellPrice: number;

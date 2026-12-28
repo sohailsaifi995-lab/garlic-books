@@ -19,6 +19,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
         types={s.customerTypes}
         lots={user.role === "owner" ? costs.lots : []}
         packing={costs.packing}
+        packingMissing={costs.packingMissing}
         labour={costs.labour}
         peeledStock={stock.peeled}
         usualPrice={s.usualPrice}

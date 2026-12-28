@@ -29,6 +29,13 @@
       "when": 1798472994452,
       "tag": "0003_stock_lots_and_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798479828280,
+      "tag": "0004_packing_per_purchase",
+      "breakpoints": true
     }
   ]
 }
