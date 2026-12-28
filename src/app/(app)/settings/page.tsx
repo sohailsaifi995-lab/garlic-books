@@ -13,6 +13,7 @@ import {
   addStaff,
   backupNow,
   changePassword,
+  deleteEverything,
   disconnectGoogle,
   removeCustomerType,
   removeUser,
@@ -216,6 +217,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <input name="current" type="password" aria-label="Current password" placeholder="Current password" className="inp" required />
               <input name="next" type="password" aria-label="New password" placeholder="New password" className="inp" required />
               <SubmitButton>Change password</SubmitButton>
+            </ActionForm>
+          </details>
+        </Section>
+
+        <Section title="Start fresh">
+          <p className="text-[15px] text-muted">Deletes every customer, order, payment, purchase, peeling entry, worker, closing, expense, mandi rate and cash entry. Your logins and settings stay.</p>
+          <a href="/api/backup/download" className="mt-3 inline-flex h-11 items-center font-semibold text-brand hover:underline">Download an Excel backup first</a>
+          <details className="mt-1 border-t border-line-soft pt-3">
+            <summary className="cursor-pointer font-semibold text-loss hover:underline">Delete all entries</summary>
+            <ActionForm action={deleteEverything} className="mt-3 flex flex-col gap-3">
+              <p className="rounded-md bg-loss-soft px-3.5 py-3 text-[15px] text-loss">This can&apos;t be undone. The Excel backup can&apos;t be loaded back into the app.</p>
+              <div>
+                <label htmlFor="word" className="mb-1 block text-[14px] font-medium text-ink-2">Type DELETE to confirm</label>
+                <input id="word" name="word" className="inp" autoComplete="off" autoCapitalize="characters" required />
+              </div>
+              <SubmitButton pendingText="Deleting…" className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-loss px-5 text-[16px] font-bold text-white disabled:opacity-60">Delete all entries for good</SubmitButton>
             </ActionForm>
           </details>
         </Section>

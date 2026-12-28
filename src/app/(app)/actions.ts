@@ -25,6 +25,7 @@ import { closeBooks, lockedMessage, undoLastClosing } from "@/lib/closing";
 import { isDate, todayIST } from "@/lib/dates";
 import { cleanPhone, num, round2, str } from "@/lib/format";
 import { currentCosts, customerStats, nextBillNo } from "@/lib/queries";
+import { deleteAllEntries } from "@/lib/reset";
 import { getSettings, saveSettings, type AppSettings } from "@/lib/settings";
 import type { ActionState } from "@/components/action-form";
 
@@ -504,6 +505,14 @@ export async function saveSettingsForm(_: ActionState, fd: FormData): Promise<Ac
   await saveSettings(patch as Partial<AppSettings>);
   refresh();
   return done("Saved.");
+}
+
+export async function deleteEverything(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireOwner();
+  if (str(fd.get("word")).trim().toUpperCase() !== "DELETE") return fail("Nothing was deleted. Type the word DELETE to confirm.");
+  await deleteAllEntries();
+  refresh();
+  return done("All entries are deleted. You can start fresh.");
 }
 
 export async function setShowGraphs(fd: FormData) {
